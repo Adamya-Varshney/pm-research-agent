@@ -1,0 +1,230 @@
+import {
+  AuditSchema,
+  BriefSchema,
+  ClassificationBatchSchema,
+  KitSchema,
+  ThemeSchema,
+  SOURCE_LABELS,
+  type AuditDraft,
+  type BriefDraft,
+  type Classification,
+  type Insight,
+  type Post,
+  type ResearchKit,
+  type Study,
+} from "./types";
+import { chatJSON, pool, VISION_MODEL } from "./llm";
+import { quoteInSource, truncate } from "./text";
+
+const RESEARCHER =
+  "You are a senior product researcher. You are rigorous, neutral and evidence-led: you never invent users, quotes or numbers, and you say when evidence is thin.";
+
+function briefContext(s: Study) {
+  const b = s.brief;
+  return [
+    `Problem statement: ${b.problemStatement}`,
+    b.context ? `Context: ${b.context}` : "",
+    b.targetUsers ? `Target users: ${b.targetUsers}` : "",
+    b.researchQuestions.length ? `Research questions:\n- ${b.researchQuestions.join("\n- ")}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+// ---------------- 1. Research brief ----------------
+
+export async function draftBrief(problemStatement: string, context: string): Promise<BriefDraft> {
+  return chatJSON(BriefSchema, {
+    system: RESEARCHER,
+    user: `Turn this problem into a research brief for secondary research on Reddit and other user communities.
+
+Problem statement: ${problemStatement}
+Context: ${context || "(none given)"}
+
+Write research questions a PM must answer before investing, falsifiable hypotheses, short search queries phrased the way real users talk about the problem (not marketing language), and subreddits where these users actually discuss it.`,
+  });
+}
+
+// ---------------- 2. Classify each post ----------------
+
+function postBlock(p: Post) {
+  const where = [SOURCE_LABELS[p.source], p.channel].filter(Boolean).join(", ");
+  return `[id=${p.id}] (${where})${p.title ? `\nTitle: ${p.title}` : ""}\nText: ${truncate(p.text, 1500)}`;
+}
+
+export async function classifyPosts(
+  s: Study,
+  posts: Post[],
+  onProgress?: (done: number, total: number) => void,
+): Promise<Classification[]> {
+  const batches: Post[][] = [];
+  for (let i = 0; i < posts.length; i += 10) batches.push(posts.slice(i, i + 10));
+  let done = 0;
+  const results = await pool(batches, 3, async (batch) => {
+    const out = await chatJSON(ClassificationBatchSchema, {
+      system: RESEARCHER,
+      user: `${briefContext(s)}
+
+Classify each post below for this research. Return one item per post, using its exact id.
+- kind: pain (a problem they have), workaround (how they cope today), feature_request, willingness_to_pay (mentions paying, prices, budgets), competitor_mention (names a product), praise, or other.
+- quote: copy one sentence EXACTLY as written in the post. Do not paraphrase, fix typos or merge sentences. Use "" if nothing is worth quoting.
+
+${batch.map(postBlock).join("\n\n")}`,
+    });
+    done += batch.length;
+    onProgress?.(done, posts.length);
+    const byId = new Map(batch.map((p) => [p.id, p]));
+    return out.items
+      .filter((it) => byId.has(it.postId))
+      .map((it): Classification => {
+        const p = byId.get(it.postId)!;
+        const verified = it.quote ? quoteInSource(it.quote, `${p.title ?? ""}\n${p.text}`) : false;
+        return {
+          postId: it.postId,
+          relevance: it.relevance,
+          kind: it.kind,
+          intensity: it.intensity as 1 | 2 | 3,
+          summary: it.summary,
+          quote: verified ? it.quote.trim() : "",
+          quoteVerified: verified,
+        };
+      });
+  });
+  return results.flat();
+}
+
+// ---------------- 3. Synthesize themes into scored insights ----------------
+
+export const RELEVANCE_MIN = 0.5;
+const DAY = 86_400_000;
+
+export function scoreInsight(
+  base: { title: string; statement: string; kind: Insight["kind"]; reasoning: string; evidencePostIds: string[] },
+  id: string,
+  posts: Map<string, Post>,
+  cls: Map<string, Classification>,
+  now = Date.now(),
+): Insight {
+  const ev = base.evidencePostIds.filter((pid) => posts.has(pid));
+  const evPosts = ev.map((pid) => posts.get(pid)!);
+  const authors = new Set(evPosts.map((p) => p.authorHash));
+  const sources = [...new Set(evPosts.map((p) => p.source))];
+  const channels = new Set(evPosts.map((p) => p.channel ?? p.source));
+  const intensities = ev.map((pid) => cls.get(pid)?.intensity ?? 1);
+  const avgIntensity = intensities.reduce((a, b) => a + b, 0) / Math.max(1, intensities.length);
+  const recency =
+    evPosts.reduce((a, p) => a + (p.createdAt ? Math.exp(-(now - Date.parse(p.createdAt)) / (365 * DAY)) : 0.5), 0) /
+    Math.max(1, evPosts.length);
+  // Score = distinct authors x average intensity x recency weight (old evidence counts half).
+  const score = authors.size * avgIntensity * (0.5 + 0.5 * recency);
+  let confidence: Insight["confidence"] = authors.size >= 8 ? "high" : authors.size >= 4 ? "medium" : "low";
+  if (confidence === "high" && channels.size < 2) confidence = "medium"; // one community is one echo chamber
+  const quotes = ev
+    .map((pid) => cls.get(pid))
+    .filter((c): c is Classification => Boolean(c?.quoteVerified))
+    .sort((a, b) => b.intensity - a.intensity)
+    .slice(0, 3)
+    .map((c) => ({ postId: c.postId, text: c.quote }));
+  return {
+    id,
+    title: base.title,
+    statement: base.statement,
+    kind: base.kind,
+    reasoning: base.reasoning,
+    evidencePostIds: ev,
+    quotes,
+    distinctAuthors: authors.size,
+    postCount: ev.length,
+    sources,
+    avgIntensity: Math.round(avgIntensity * 10) / 10,
+    recency: Math.round(recency * 100) / 100,
+    score: Math.round(score * 10) / 10,
+    confidence,
+  };
+}
+
+export async function synthesize(s: Study): Promise<Insight[]> {
+  const posts = new Map(s.posts.map((p) => [p.id, p]));
+  const cls = new Map(s.classifications.map((c) => [c.postId, c]));
+  const relevant = s.classifications
+    .filter((c) => c.relevance >= RELEVANCE_MIN && c.kind !== "other" && posts.has(c.postId))
+    .sort((a, b) => b.intensity - a.intensity || b.relevance - a.relevance)
+    .slice(0, 400);
+  if (relevant.length < 3) throw new Error("Fewer than 3 relevant posts. Collect more data or widen the search before synthesizing.");
+
+  const lines = relevant.map((c) => `${c.postId} | ${c.kind} | intensity ${c.intensity} | ${c.summary}`);
+  const out = await chatJSON(ThemeSchema, {
+    system: RESEARCHER,
+    user: `${briefContext(s)}
+
+Below are ${relevant.length} classified pieces of user feedback (id | kind | intensity | summary).
+Group them into 4 to 10 themes that answer the research questions. Rules:
+- Every theme must cite the ids of the posts that support it. Only use ids from the list.
+- A theme backed by one post is an anecdote, not a pattern: prefer themes with several posts.
+- Keep pains, workarounds, requests and willingness-to-pay signals as separate themes when they differ.
+- Statements must be specific and actionable, and must not overstate what the posts say.
+
+${lines.join("\n")}`,
+    timeoutMs: 300_000,
+  });
+
+  return out.themes
+    .map((t, i) => scoreInsight(t, `I${i + 1}`, posts, cls))
+    .filter((ins) => ins.postCount > 0)
+    .sort((a, b) => b.score - a.score)
+    .map((ins, i) => ({ ...ins, id: `I${i + 1}` }));
+}
+
+// ---------------- 4. Primary research kit ----------------
+
+function insightLines(insights: Insight[], n = 10) {
+  return insights
+    .slice(0, n)
+    .map((i) => `${i.id} [${i.kind}, ${i.distinctAuthors} authors, ${i.confidence} confidence]: ${i.title}. ${i.statement}`)
+    .join("\n");
+}
+
+export async function buildKit(s: Study): Promise<ResearchKit> {
+  return chatJSON(KitSchema, {
+    system: RESEARCHER,
+    user: `${briefContext(s)}
+
+Secondary research found these insights:
+${s.insights.length ? insightLines(s.insights) : "(none yet: design the kit from the brief alone)"}
+
+Design primary research to fill what this evidence cannot tell us (how often the problem happens, how much it costs, what people already pay, who decides).
+- Interview guide: follow The Mom Test. Ask about past behaviour and specific recent events, never "would you use…" or leading questions.
+- Screener: questions that qualify the right participants and screen out the wrong ones.
+- Survey: quantify the top themes. For open questions use an empty options list.`,
+  });
+}
+
+// ---------------- 5. Vision UI/UX audit ----------------
+
+export async function auditImage(s: Study, imageBase64: string, imageName: string): Promise<AuditDraft> {
+  const top = s.insights.slice(0, 10);
+  const draft = await chatJSON(AuditSchema, {
+    model: VISION_MODEL,
+    system:
+      "You are a senior UX researcher auditing a wireframe or mockup. You judge the design against user research evidence and Nielsen's usability heuristics. Only describe what is visible in the image.",
+    user: `${briefContext(s)}
+
+Research insights (id: finding):
+${top.length ? insightLines(top) : "(no research insights yet: audit on heuristics only and return an empty coverage list)"}
+
+Audit the attached screen "${imageName}".
+1. Summarize the screen and list its main components.
+2. Findings: usability problems, each tied to a heuristic, with a severity (1 cosmetic to 4 blocks the task), where it is, and a concrete fix. Where a finding relates to a research insight, cite its id in evidenceInsightIds.
+3. Coverage: for each research insight listed above, say whether this screen addresses it, partially addresses it, or misses it, with a one-line reason.`,
+    images: [imageBase64],
+    timeoutMs: 300_000,
+  });
+  const ids = new Set(top.map((i) => i.id));
+  return {
+    ...draft,
+    findings: draft.findings
+      .map((f) => ({ ...f, evidenceInsightIds: f.evidenceInsightIds.filter((id) => ids.has(id)) }))
+      .sort((a, b) => b.severity - a.severity),
+    coverage: draft.coverage.filter((c) => ids.has(c.insightId)),
+  };
+}

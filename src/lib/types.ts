@@ -1,0 +1,212 @@
+import { z } from "zod";
+
+/** Where a piece of feedback came from. Reddit is collected via its API; the rest arrive as uploads. */
+export const SOURCES = ["reddit", "x", "facebook_group", "interview", "survey", "other"] as const;
+export type Source = (typeof SOURCES)[number];
+
+export const SOURCE_LABELS: Record<Source, string> = {
+  reddit: "Reddit",
+  x: "X",
+  facebook_group: "Facebook group",
+  interview: "Interview",
+  survey: "Survey",
+  other: "Other",
+};
+
+/** One unit of user voice: a post, comment, survey answer or interview excerpt. */
+export interface Post {
+  id: string;
+  source: Source;
+  /** Free-form origin, e.g. "r/productivity" or "FB: Indie Makers". */
+  channel?: string;
+  url?: string;
+  /** Salted hash of the author handle; the raw handle is never stored. */
+  authorHash: string;
+  createdAt?: string;
+  title?: string;
+  text: string;
+  score?: number;
+  collectedAt: string;
+}
+
+// ---------- LLM output schemas (also used as Ollama JSON-schema `format`) ----------
+
+export const BriefSchema = z.object({
+  targetUsers: z.string().describe("Who experiences the problem, in one or two sentences"),
+  researchQuestions: z.array(z.string()).min(3).max(8),
+  hypotheses: z.array(z.string()).min(2).max(6),
+  searchQueries: z.array(z.string()).min(3).max(10).describe("Short keyword queries, 2-5 words each, as users would phrase them"),
+  subreddits: z.array(z.string()).max(8).describe("Subreddit names without the r/ prefix"),
+});
+export type BriefDraft = z.infer<typeof BriefSchema>;
+
+export interface Brief extends BriefDraft {
+  problemStatement: string;
+  context: string;
+  approved: boolean;
+}
+
+export const KINDS = [
+  "pain",
+  "workaround",
+  "feature_request",
+  "willingness_to_pay",
+  "competitor_mention",
+  "praise",
+  "other",
+] as const;
+export type Kind = (typeof KINDS)[number];
+
+export const KIND_LABELS: Record<Kind, string> = {
+  pain: "Pain point",
+  workaround: "Workaround",
+  feature_request: "Feature request",
+  willingness_to_pay: "Willingness to pay",
+  competitor_mention: "Competitor mention",
+  praise: "Praise",
+  other: "Other",
+};
+
+export const ClassificationBatchSchema = z.object({
+  items: z.array(
+    z.object({
+      postId: z.string(),
+      relevance: z.number().min(0).max(1).describe("0 = unrelated to the research problem, 1 = squarely about it"),
+      kind: z.enum(KINDS),
+      intensity: z.number().int().min(1).max(3).describe("1 = mild, 2 = clear frustration or need, 3 = severe, costly or urgent"),
+      summary: z.string().describe("What the user is saying, max 25 words, neutral wording"),
+      quote: z.string().describe("The single most telling sentence, copied VERBATIM from the post text. Empty string if none."),
+    }),
+  ),
+});
+
+export interface Classification {
+  postId: string;
+  relevance: number;
+  kind: Kind;
+  intensity: 1 | 2 | 3;
+  summary: string;
+  quote: string;
+  /** True only when `quote` was found word-for-word in the stored post. */
+  quoteVerified: boolean;
+}
+
+export const ThemeSchema = z.object({
+  themes: z.array(
+    z.object({
+      title: z.string().describe("Short theme name, max 8 words"),
+      statement: z.string().describe("The insight as one or two plain sentences a PM could act on"),
+      kind: z.enum(KINDS),
+      evidencePostIds: z.array(z.string()).min(1),
+      reasoning: z.string().describe("Why these posts belong together and what the pattern implies, 2-3 sentences"),
+    }),
+  ),
+});
+
+export interface Quote {
+  postId: string;
+  text: string;
+}
+
+export interface Insight {
+  id: string;
+  title: string;
+  statement: string;
+  kind: Kind;
+  evidencePostIds: string[];
+  quotes: Quote[];
+  distinctAuthors: number;
+  postCount: number;
+  sources: Source[];
+  avgIntensity: number;
+  recency: number;
+  score: number;
+  confidence: "low" | "medium" | "high";
+  reasoning: string;
+}
+
+export const KitSchema = z.object({
+  gaps: z.array(z.string()).min(2).max(8).describe("What the secondary data cannot answer yet"),
+  interviewGuide: z.array(
+    z.object({
+      section: z.string(),
+      questions: z.array(z.string()).min(2).max(6),
+    }),
+  ).min(3).max(6),
+  screener: z.array(z.string()).min(3).max(8),
+  survey: z.array(
+    z.object({
+      question: z.string(),
+      type: z.enum(["single_choice", "multi_choice", "scale_1_5", "open"]),
+      options: z.array(z.string()),
+    }),
+  ).min(4).max(12),
+});
+export type ResearchKit = z.infer<typeof KitSchema>;
+
+export const HEURISTICS = [
+  "Visibility of system status",
+  "Match between system and the real world",
+  "User control and freedom",
+  "Consistency and standards",
+  "Error prevention",
+  "Recognition rather than recall",
+  "Flexibility and efficiency of use",
+  "Aesthetic and minimalist design",
+  "Help users recognize, diagnose, and recover from errors",
+  "Help and documentation",
+  "Accessibility",
+] as const;
+
+export const AuditSchema = z.object({
+  screenSummary: z.string().describe("What this screen is and what the user is meant to do on it, 2-3 sentences"),
+  components: z.array(z.object({ name: z.string(), purpose: z.string() })).max(20),
+  findings: z.array(
+    z.object({
+      title: z.string(),
+      heuristic: z.enum(HEURISTICS),
+      severity: z.number().int().min(1).max(4).describe("1 cosmetic, 2 minor, 3 major, 4 blocks the task"),
+      location: z.string().describe("Where on the screen, e.g. 'top nav, right side'"),
+      issue: z.string(),
+      recommendation: z.string(),
+      evidenceInsightIds: z.array(z.string()).describe("Ids of research insights that support this finding; empty if it is a pure heuristic issue"),
+    }),
+  ).max(15),
+  coverage: z.array(
+    z.object({
+      insightId: z.string(),
+      status: z.enum(["addressed", "partially", "missing"]),
+      note: z.string(),
+    }),
+  ),
+});
+export type AuditDraft = z.infer<typeof AuditSchema>;
+
+export interface Audit extends AuditDraft {
+  id: string;
+  imageFile: string;
+  imageName: string;
+  model: string;
+  createdAt: string;
+}
+
+export interface LogEntry {
+  at: string;
+  stage: "brief" | "collect" | "clean" | "classify" | "synthesize" | "kit" | "audit";
+  summary: string;
+  details?: string;
+}
+
+export interface Study {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  brief: Brief;
+  posts: Post[];
+  classifications: Classification[];
+  insights: Insight[];
+  kit?: ResearchKit;
+  audits: Audit[];
+  log: LogEntry[];
+}
