@@ -10,6 +10,10 @@ export const VISION_MODEL = process.env.OLLAMA_VISION_MODEL ?? "gemma4:31b";
 
 export class LLMError extends Error {}
 
+/** Tunables for slow (e.g. CPU-only local) models. */
+export const LLM_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS ?? 240_000);
+export const LLM_CONCURRENCY = Math.max(1, Number(process.env.LLM_CONCURRENCY ?? 3));
+
 interface ChatOpts {
   model?: string;
   system: string;
@@ -74,10 +78,17 @@ export async function chatJSON<S extends z.ZodType>(schema: S, opts: ChatOpts): 
   ];
   let lastErr = "";
   for (let attempt = 0; attempt < 2; attempt++) {
-    const content = await rawChat(
-      { model, messages, format, options: { temperature: opts.temperature ?? 0.2 } },
-      opts.timeoutMs ?? 240_000,
-    );
+    let content: string;
+    try {
+      content = await rawChat(
+        { model, messages, format, options: { temperature: attempt ? 0.7 : (opts.temperature ?? 0.2) } },
+        Math.max(opts.timeoutMs ?? 0, LLM_TIMEOUT_MS),
+      );
+    } catch (e) {
+      // Models occasionally loop and Ollama aborts them; a warmer second try usually escapes.
+      if (attempt === 0 && /repeat limit|prediction aborted/i.test((e as Error).message)) continue;
+      throw e;
+    }
     try {
       return schema.parse(extractJSON(content));
     } catch (e) {

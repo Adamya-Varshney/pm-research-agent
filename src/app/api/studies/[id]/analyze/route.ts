@@ -1,6 +1,6 @@
 import { getStudy, log, updateStudy } from "@/lib/store";
 import { classifyPosts, synthesize, RELEVANCE_MIN } from "@/lib/agent";
-import { TEXT_MODEL } from "@/lib/llm";
+import { LLMError, TEXT_MODEL } from "@/lib/llm";
 import { handle } from "@/lib/http";
 
 export const maxDuration = 800;
@@ -18,14 +18,21 @@ export const POST = handle(async (req: Request, ctx: RouteContext<"/api/studies/
     const todo = s.posts.filter((p) => !done.has(p.id)).slice(0, MAX_CLASSIFY);
     if (todo.length) {
       const t0 = Date.now();
-      const cls = await classifyPosts(s, todo);
-      s = await updateStudy(id, (st) => {
-        st.classifications.push(...cls);
-        const rel = cls.filter((c) => c.relevance >= RELEVANCE_MIN && c.kind !== "other").length;
-        const q = cls.filter((c) => c.quoteVerified).length;
-        log(st, "classify", `Classified ${cls.length} posts with ${TEXT_MODEL} in ${Math.round((Date.now() - t0) / 1000)}s: ${rel} relevant, ${q} verbatim quotes verified`,
-          cls.length < todo.length ? `${todo.length - cls.length} posts were skipped by the model and stay unclassified.` : undefined);
+      let relevant = 0, quotes = 0;
+      const r = await classifyPosts(s, todo, async (cls) => {
+        relevant += cls.filter((c) => c.relevance >= RELEVANCE_MIN && c.kind !== "other").length;
+        quotes += cls.filter((c) => c.quoteVerified).length;
+        await updateStudy(id, (st) => {
+          const have = new Set(st.classifications.map((c) => c.postId));
+          st.classifications.push(...cls.filter((c) => !have.has(c.postId)));
+        });
       });
+      s = await updateStudy(id, (st) => {
+        log(st, "classify", `Classified ${r.classified} posts with ${TEXT_MODEL} in ${Math.round((Date.now() - t0) / 1000)}s: ${relevant} relevant, ${quotes} verbatim quotes verified`,
+          [r.classified + r.failed < todo.length ? `${todo.length - r.classified - r.failed} posts were skipped by the model and stay unclassified.` : "",
+           r.failed ? `${r.failed} posts failed and stay unclassified (run again to retry): ${r.errors[0]}` : ""].filter(Boolean).join("\n") || undefined);
+      });
+      if (r.classified === 0 && r.failed) throw new LLMError(`Classification failed: ${r.errors[0]}`);
     }
   }
 

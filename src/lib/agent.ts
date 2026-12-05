@@ -13,7 +13,7 @@ import {
   type ResearchKit,
   type Study,
 } from "./types";
-import { chatJSON, pool, VISION_MODEL } from "./llm";
+import { chatJSON, LLM_CONCURRENCY, pool, VISION_MODEL } from "./llm";
 import { quoteInSource, truncate } from "./text";
 
 const RESEARCHER =
@@ -52,45 +52,62 @@ function postBlock(p: Post) {
   return `[id=${p.id}] (${where})${p.title ? `\nTitle: ${p.title}` : ""}\nText: ${truncate(p.text, 1500)}`;
 }
 
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Number.isFinite(n) ? n : lo));
+
+const BATCH = Math.max(1, Number(process.env.CLASSIFY_BATCH ?? 10));
+
+/**
+ * Classify posts in batches. Each finished batch is handed to `onBatch` straight away so it can be
+ * saved; a failed batch is reported and skipped instead of discarding the others.
+ */
 export async function classifyPosts(
   s: Study,
   posts: Post[],
-  onProgress?: (done: number, total: number) => void,
-): Promise<Classification[]> {
+  onBatch: (cls: Classification[]) => Promise<void>,
+): Promise<{ classified: number; failed: number; errors: string[] }> {
   const batches: Post[][] = [];
-  for (let i = 0; i < posts.length; i += 10) batches.push(posts.slice(i, i + 10));
-  let done = 0;
-  const results = await pool(batches, 3, async (batch) => {
-    const out = await chatJSON(ClassificationBatchSchema, {
-      system: RESEARCHER,
-      user: `${briefContext(s)}
+  for (let i = 0; i < posts.length; i += BATCH) batches.push(posts.slice(i, i + BATCH));
+  let classified = 0;
+  let failed = 0;
+  const errors: string[] = [];
+  await pool(batches, LLM_CONCURRENCY, async (batch) => {
+    try {
+      const out = await chatJSON(ClassificationBatchSchema, {
+        system: RESEARCHER,
+        user: `${briefContext(s)}
 
 Classify each post below for this research. Return one item per post, using its exact id.
 - kind: pain (a problem they have), workaround (how they cope today), feature_request, willingness_to_pay (mentions paying, prices, budgets), competitor_mention (names a product), praise, or other.
 - quote: copy one sentence EXACTLY as written in the post. Do not paraphrase, fix typos or merge sentences. Use "" if nothing is worth quoting.
 
 ${batch.map(postBlock).join("\n\n")}`,
-    });
-    done += batch.length;
-    onProgress?.(done, posts.length);
-    const byId = new Map(batch.map((p) => [p.id, p]));
-    return out.items
-      .filter((it) => byId.has(it.postId))
-      .map((it): Classification => {
-        const p = byId.get(it.postId)!;
-        const verified = it.quote ? quoteInSource(it.quote, `${p.title ?? ""}\n${p.text}`) : false;
-        return {
-          postId: it.postId,
-          relevance: it.relevance,
-          kind: it.kind,
-          intensity: it.intensity as 1 | 2 | 3,
-          summary: it.summary,
-          quote: verified ? it.quote.trim() : "",
-          quoteVerified: verified,
-        };
       });
+      const byId = new Map(batch.map((p) => [p.id, p]));
+      const seen = new Set<string>();
+      const cls = out.items
+        .filter((it) => byId.has(it.postId) && !seen.has(it.postId) && seen.add(it.postId))
+        .map((it): Classification => {
+          const p = byId.get(it.postId)!;
+          const verified = it.quote ? quoteInSource(it.quote, `${p.title ?? ""}\n${p.text}`) : false;
+          return {
+            postId: it.postId,
+            // Small models sometimes answer on another scale (e.g. 0-10); clamp rather than reject.
+            relevance: clamp(it.relevance > 1 ? it.relevance / 10 : it.relevance, 0, 1),
+            kind: it.kind,
+            intensity: clamp(Math.round(it.intensity), 1, 3) as 1 | 2 | 3,
+            summary: it.summary,
+            quote: verified ? it.quote.trim() : "",
+            quoteVerified: verified,
+          };
+        });
+      await onBatch(cls);
+      classified += cls.length;
+    } catch (e) {
+      failed += batch.length;
+      errors.push((e as Error).message);
+    }
   });
-  return results.flat();
+  return { classified, failed, errors };
 }
 
 // ---------------- 3. Synthesize themes into scored insights ----------------
@@ -223,7 +240,7 @@ Audit the attached screen "${imageName}".
   return {
     ...draft,
     findings: draft.findings
-      .map((f) => ({ ...f, evidenceInsightIds: f.evidenceInsightIds.filter((id) => ids.has(id)) }))
+      .map((f) => ({ ...f, severity: clamp(Math.round(f.severity), 1, 4), evidenceInsightIds: f.evidenceInsightIds.filter((id) => ids.has(id)) }))
       .sort((a, b) => b.severity - a.severity),
     coverage: draft.coverage.filter((c) => ids.has(c.insightId)),
   };

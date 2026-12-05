@@ -102,7 +102,8 @@ export default function Workspace() {
       )}
       {err && <div role="alert" className="rounded-lg border border-danger bg-danger-soft px-4 py-3 text-sm text-danger">{err}</div>}
 
-      {tab === "brief" && <BriefStep {...props} />}
+      {/* Remount the form whenever the study is saved, so edits start from the latest brief. */}
+      {tab === "brief" && <BriefStep key={study.updatedAt} {...props} />}
       {tab === "collect" && <CollectStep {...props} />}
       {tab === "insights" && <InsightsStep {...props} />}
       {tab === "kit" && <KitStep {...props} />}

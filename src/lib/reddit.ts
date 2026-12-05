@@ -70,6 +70,8 @@ function str(v: unknown): string {
 }
 
 export async function collectReddit(opts: RedditOptions, onProgress?: (msg: string) => void): Promise<Post[]> {
+  if (!redditConfigured()) throw new Error("Reddit is not configured: set REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET, or upload exports instead.");
+  const errors: string[] = [];
   const now = new Date().toISOString();
   const posts = new Map<string, Post & { _comments: number; _rid: string }>();
   const scopes = opts.subreddits.length ? opts.subreddits.map((s) => s.replace(/^r\//i, "")) : [null];
@@ -84,7 +86,9 @@ export async function collectReddit(opts: RedditOptions, onProgress?: (msg: stri
       try {
         listing = (await api(`${path}?${params}`)) as Listing;
       } catch (e) {
+        errors.push((e as Error).message);
         onProgress?.(`Skipped: ${(e as Error).message}`);
+        if (/auth failed|rate limit/i.test((e as Error).message)) throw e;
         continue;
       }
       for (const { data: d } of listing.data.children) {
@@ -109,6 +113,7 @@ export async function collectReddit(opts: RedditOptions, onProgress?: (msg: stri
     }
   }
 
+  if (posts.size === 0 && errors.length) throw new Error(`Reddit search failed: ${errors[0]}`);
   const out: Post[] = [];
   const threads = [...posts.values()].sort((a, b) => b._comments - a._comments).slice(0, opts.threadsWithComments);
   for (const t of threads) {

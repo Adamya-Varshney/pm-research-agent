@@ -116,7 +116,7 @@ function AuditCard({ a, study, setStudy, run, busy }: { a: Audit } & Pick<StepPr
               <ul className="grid gap-2">
                 {a.coverage.map((c) => (
                   <li key={c.insightId} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-sm">
-                    <span className={`chip ${COV[c.status][1]}`}>{COV[c.status][0]}</span>
+                    <span className={`chip self-start ${COV[c.status][1]}`}>{COV[c.status][0]}</span>
                     <span><b>{c.insightId}. {insights.get(c.insightId)?.title ?? ""}</b><br /><span className="text-muted">{c.note}</span></span>
                   </li>
                 ))}

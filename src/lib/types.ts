@@ -71,9 +71,9 @@ export const ClassificationBatchSchema = z.object({
   items: z.array(
     z.object({
       postId: z.string(),
-      relevance: z.number().min(0).max(1).describe("0 = unrelated to the research problem, 1 = squarely about it"),
+      relevance: z.number().describe("Between 0 and 1: 0 = unrelated to the research problem, 1 = squarely about it"),
       kind: z.enum(KINDS),
-      intensity: z.number().int().min(1).max(3).describe("1 = mild, 2 = clear frustration or need, 3 = severe, costly or urgent"),
+      intensity: z.number().describe("1, 2 or 3: 1 = mild, 2 = clear frustration or need, 3 = severe, costly or urgent"),
       summary: z.string().describe("What the user is saying, max 25 words, neutral wording"),
       quote: z.string().describe("The single most telling sentence, copied VERBATIM from the post text. Empty string if none."),
     }),
@@ -165,7 +165,7 @@ export const AuditSchema = z.object({
     z.object({
       title: z.string(),
       heuristic: z.enum(HEURISTICS),
-      severity: z.number().int().min(1).max(4).describe("1 cosmetic, 2 minor, 3 major, 4 blocks the task"),
+      severity: z.number().describe("1, 2, 3 or 4: 1 cosmetic, 2 minor, 3 major, 4 blocks the task"),
       location: z.string().describe("Where on the screen, e.g. 'top nav, right side'"),
       issue: z.string(),
       recommendation: z.string(),

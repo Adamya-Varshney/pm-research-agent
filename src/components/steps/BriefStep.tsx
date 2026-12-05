@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { Study } from "@/lib/types";
 import type { StepProps } from "../Workspace";
 import { call, json } from "../api";
@@ -18,7 +18,6 @@ export default function BriefStep({ study, setStudy, run, busy, go }: StepProps)
   const [context, setContext] = useState(b.context);
   const [target, setTarget] = useState(b.targetUsers);
   const [lists, setLists] = useState<Record<ListKey, string>>(() => toText(study));
-  useEffect(() => { setTarget(study.brief.targetUsers); setLists(toText(study)); }, [study]);
 
   const drafted = b.researchQuestions.length > 0;
   const payload = (approved?: boolean) => ({
