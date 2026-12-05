@@ -7,7 +7,7 @@ Turn a problem statement into evidence you can defend, then check your designs a
 3. **Insights**: every post is classified (pain, workaround, feature request, willingness to pay, competitor mention, praise). Themes are scored by **distinct authors**, and every quote is **verified word for word** against its source.
 4. **Primary kit**: an interview guide (Mom Test style), a screener and a survey aimed at what the secondary data can't answer.
 5. **UI audit**: a vision model audits uploaded wireframes and mockups against Nielsen's heuristics **and** your research insights: which user pains the screen addresses, and which it misses.
-6. **Report**: one Markdown document with method, insights, quotes with source links, the kit, audits and a reasoning log.
+6. **Final report**: a structured report in 12 sections: executive summary and recommendation, answers to each research question with confidence, a hypothesis scorecard, method and sample, every insight with evidence, "so what" and next step, an opportunity map (breadth × depth), jobs to be done, the UI/UX audit with an insight × screen coverage grid, the primary research plan, limitations, and an evidence appendix with the reasoning log. Open it at `/studies/<id>/report` to print or save as PDF, or download it as Markdown.
 
 ## Quick start
 
@@ -51,6 +51,7 @@ There is no free, permitted way to collect these automatically (Meta removed its
 - **Distinct authors, not post counts.** `score = distinct authors × average intensity (1–3) × recency weight`. Recency weight runs from 0.5 (old) to 1 (new).
 - **Confidence labels.** High needs 8+ authors across 2+ communities; medium 4+; otherwise low. One subreddit is one echo chamber, so it caps at medium.
 - **Every insight links to its posts**, and the reasoning log records what the agent did and why.
+- **The report separates facts from narrative.** Counts, quotes, sources and limitations such as small samples or a single community are computed in code. The model writes only the narrative, every claim must cite insight ids, code drops ids that don't exist, and a claim left with none is shown as *uncited*. Answers and verdicts are pinned to the brief's own wording.
 - **Privacy.** Author handles are stored only as salted one-way hashes; emails, phone numbers and @/u/ mentions are removed before storage or any model call.
 
 ## Project layout
