@@ -33,10 +33,10 @@ export interface Post {
 
 export const BriefSchema = z.object({
   targetUsers: z.string().describe("Who experiences the problem, in one or two sentences"),
-  researchQuestions: z.array(z.string()).min(3).max(8),
-  hypotheses: z.array(z.string()).min(2).max(6),
-  searchQueries: z.array(z.string()).min(3).max(10).describe("Short keyword queries, 2-5 words each, as users would phrase them"),
-  subreddits: z.array(z.string()).max(8).describe("Subreddit names without the r/ prefix"),
+  researchQuestions: z.array(z.string()).min(3).describe("At most 8 items"),
+  hypotheses: z.array(z.string()).min(2).describe("At most 6 items"),
+  searchQueries: z.array(z.string()).min(3).describe("Short keyword queries, 2-5 words each, as users would phrase them. At most 10 items"),
+  subreddits: z.array(z.string()).describe("Subreddit names without the r/ prefix. At most 8 items"),
 });
 export type BriefDraft = z.infer<typeof BriefSchema>;
 
@@ -126,21 +126,21 @@ export interface Insight {
 }
 
 export const KitSchema = z.object({
-  gaps: z.array(z.string()).min(2).max(8).describe("What the secondary data cannot answer yet"),
+  gaps: z.array(z.string()).min(2).describe("What the secondary data cannot answer yet. At most 8 items"),
   interviewGuide: z.array(
     z.object({
       section: z.string(),
-      questions: z.array(z.string()).min(2).max(6),
+      questions: z.array(z.string()).min(2).describe("At most 6 items"),
     }),
-  ).min(3).max(6),
-  screener: z.array(z.string()).min(3).max(8),
+  ).min(3).describe("At most 6 items"),
+  screener: z.array(z.string()).min(3).describe("At most 8 items"),
   survey: z.array(
     z.object({
       question: z.string(),
       type: z.enum(["single_choice", "multi_choice", "scale_1_5", "open"]),
       options: z.array(z.string()),
     }),
-  ).min(4).max(12),
+  ).min(4).describe("At most 12 items"),
 });
 export type ResearchKit = z.infer<typeof KitSchema>;
 
@@ -160,7 +160,7 @@ export const HEURISTICS = [
 
 export const AuditSchema = z.object({
   screenSummary: z.string().describe("What this screen is and what the user is meant to do on it, 2-3 sentences"),
-  components: z.array(z.object({ name: z.string(), purpose: z.string() })).max(20),
+  components: z.array(z.object({ name: z.string(), purpose: z.string() })).describe("At most 20 items"),
   findings: z.array(
     z.object({
       title: z.string(),
@@ -171,7 +171,7 @@ export const AuditSchema = z.object({
       recommendation: z.string(),
       evidenceInsightIds: z.array(z.string()).describe("Ids of research insights that support this finding; empty if it is a pure heuristic issue"),
     }),
-  ).max(15),
+  ).describe("At most 15 items"),
   coverage: z.array(
     z.object({
       insightId: z.string(),

@@ -71,10 +71,16 @@ function extractJSON(text: string): unknown {
  */
 export async function chatJSON<S extends z.ZodType>(schema: S, opts: ChatOpts): Promise<z.infer<S>> {
   const model = opts.model ?? TEXT_MODEL;
-  const format = z.toJSONSchema(schema);
+  const { $schema: _drop, ...format } = z.toJSONSchema(schema) as Record<string, unknown>;
+  void _drop;
+  // Hosted models may treat `format` as a hint, so the schema also goes in the prompt.
+  const user = `${opts.user}
+
+Respond with only a JSON object (no prose, no code fences) that matches this JSON Schema exactly, using these property names:
+${JSON.stringify(format)}`;
   const messages: { role: string; content: string; images?: string[] }[] = [
     { role: "system", content: opts.system },
-    { role: "user", content: opts.user, ...(opts.images?.length ? { images: opts.images } : {}) },
+    { role: "user", content: user, ...(opts.images?.length ? { images: opts.images } : {}) },
   ];
   let lastErr = "";
   for (let attempt = 0; attempt < 2; attempt++) {
