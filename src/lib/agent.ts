@@ -34,7 +34,7 @@ function briefContext(s: Study) {
 // ---------------- 1. Research brief ----------------
 
 export async function draftBrief(problemStatement: string, context: string): Promise<BriefDraft> {
-  return chatJSON(BriefSchema, {
+  const b = await chatJSON(BriefSchema, {
     system: RESEARCHER,
     user: `Turn this problem into a research brief for secondary research on Reddit and other user communities.
 
@@ -43,6 +43,13 @@ Context: ${context || "(none given)"}
 
 Write research questions a PM must answer before investing, falsifiable hypotheses, short search queries phrased the way real users talk about the problem (not marketing language), and subreddits where these users actually discuss it.`,
   });
+  return {
+    targetUsers: b.targetUsers,
+    researchQuestions: b.researchQuestions.slice(0, 8),
+    hypotheses: b.hypotheses.slice(0, 6),
+    searchQueries: b.searchQueries.slice(0, 10),
+    subreddits: [...new Set(b.subreddits.map((r) => r.trim().replace(/^\/?r\//i, "")).filter(Boolean))].slice(0, 8),
+  };
 }
 
 // ---------------- 2. Classify each post ----------------
@@ -202,7 +209,7 @@ function insightLines(insights: Insight[], n = 10) {
 }
 
 export async function buildKit(s: Study): Promise<ResearchKit> {
-  return chatJSON(KitSchema, {
+  const k = await chatJSON(KitSchema, {
     system: RESEARCHER,
     user: `${briefContext(s)}
 
@@ -214,6 +221,12 @@ Design primary research to fill what this evidence cannot tell us (how often the
 - Screener: questions that qualify the right participants and screen out the wrong ones.
 - Survey: quantify the top themes. For open questions use an empty options list.`,
   });
+  return {
+    gaps: k.gaps.slice(0, 8),
+    interviewGuide: k.interviewGuide.slice(0, 6).map((sec) => ({ ...sec, questions: sec.questions.slice(0, 6) })),
+    screener: k.screener.slice(0, 8),
+    survey: k.survey.slice(0, 12),
+  };
 }
 
 // ---------------- 5. Vision UI/UX audit ----------------
@@ -239,7 +252,8 @@ Audit the attached screen "${imageName}".
   const ids = new Set(top.map((i) => i.id));
   return {
     ...draft,
-    findings: draft.findings
+    components: draft.components.slice(0, 20),
+    findings: draft.findings.slice(0, 15)
       .map((f) => ({ ...f, severity: clamp(Math.round(f.severity), 1, 4), evidenceInsightIds: f.evidenceInsightIds.filter((id) => ids.has(id)) }))
       .sort((a, b) => b.severity - a.severity),
     coverage: draft.coverage.filter((c) => ids.has(c.insightId)),

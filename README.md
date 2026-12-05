@@ -30,6 +30,8 @@ The app talks to the [Ollama API](https://docs.ollama.com/api). The same code wo
 | `OLLAMA_MODEL` | `gpt-oss:120b` | e.g. `gemma3:4b` (`ollama pull gemma3:4b`) |
 | `OLLAMA_VISION_MODEL` | a vision model, e.g. `gemma4:31b`, `kimi-k3`, `glm-5.4` | e.g. `gemma3:4b` |
 
+Behind an HTTP proxy (corporate network, some cloud sandboxes), Node's `fetch` ignores `HTTPS_PROXY` unless you also set `NODE_USE_ENV_PROXY=1`.
+
 Ollama Cloud returns HTTP 402 when the account has no usage credits; the app reports that clearly. Use **Test model connection** on the home page to check both models.
 
 ### Reddit
