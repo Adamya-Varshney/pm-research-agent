@@ -16,10 +16,10 @@ import {
 import { chatJSON, LLM_CONCURRENCY, pool, VISION_MODEL } from "./llm";
 import { quoteInSource, truncate } from "./text";
 
-const RESEARCHER =
+export const RESEARCHER =
   "You are a senior product researcher. You are rigorous, neutral and evidence-led: you never invent users, quotes or numbers, and you say when evidence is thin.";
 
-function briefContext(s: Study) {
+export function briefContext(s: Study) {
   const b = s.brief;
   return [
     `Problem statement: ${b.problemStatement}`,
@@ -201,7 +201,7 @@ ${lines.join("\n")}`,
 
 // ---------------- 4. Primary research kit ----------------
 
-function insightLines(insights: Insight[], n = 10) {
+export function insightLines(insights: Insight[], n = 10) {
   return insights
     .slice(0, n)
     .map((i) => `${i.id} [${i.kind}, ${i.distinctAuthors} authors, ${i.confidence} confidence]: ${i.title}. ${i.statement}`)

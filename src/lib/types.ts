@@ -190,9 +190,54 @@ export interface Audit extends AuditDraft {
   createdAt: string;
 }
 
+const ids = z.array(z.string()).describe("Ids of the research insights (e.g. I1, I3) that support this. Use only ids from the list given.");
+
+export const VERDICTS = ["supported", "partially_supported", "not_supported", "insufficient_evidence"] as const;
+export type Verdict = (typeof VERDICTS)[number];
+
+/** The interpretive layer of the final report. Everything factual (counts, quotes, sources) is computed in code. */
+export const SynthesisSchema = z.object({
+  headline: z.string().describe("The single most important finding, as one plain sentence, max 25 words"),
+  executiveSummary: z.string().describe("3-5 sentences for a busy stakeholder: what we studied, what we found, how sure we are, what to do"),
+  keyTakeaways: z.array(z.object({ text: z.string(), insightIds: ids })).min(2).describe("At most 5 items"),
+  questionAnswers: z.array(z.object({
+    question: z.string().describe("The research question, copied exactly"),
+    answer: z.string().describe("Direct answer in 1-3 sentences. Say plainly when the evidence cannot answer it."),
+    confidence: z.enum(["low", "medium", "high"]),
+    insightIds: ids,
+  })).describe("One per research question, in the same order"),
+  hypotheses: z.array(z.object({
+    hypothesis: z.string().describe("The hypothesis, copied exactly"),
+    verdict: z.enum(VERDICTS),
+    rationale: z.string().describe("Why, in 1-2 sentences, citing what the evidence does and does not show"),
+    insightIds: ids,
+  })).describe("One per hypothesis, in the same order"),
+  implications: z.array(z.object({
+    insightId: z.string(),
+    soWhat: z.string().describe("What this means for the product or decision, 1 sentence"),
+    nextStep: z.string().describe("A concrete next action: a test, a design change, or a question for interviews"),
+  })).describe("One per insight listed"),
+  jobsToBeDone: z.array(z.object({
+    statement: z.string().describe("Format: When <situation>, I want to <motivation>, so I can <outcome>."),
+    insightIds: ids,
+  })).describe("2 to 5 jobs, grounded in the insights"),
+  recommendation: z.object({
+    decision: z.string().describe("The recommended decision in one sentence, honest about uncertainty"),
+    rationale: z.string().describe("2-3 sentences"),
+    nextSteps: z.array(z.string()).min(2).describe("At most 6 items, in priority order"),
+  }),
+  limitations: z.array(z.string()).describe("Biases and gaps specific to this evidence, at most 6 items"),
+});
+export type SynthesisDraft = z.infer<typeof SynthesisSchema>;
+
+export interface Synthesis extends SynthesisDraft {
+  generatedAt: string;
+  model: string;
+}
+
 export interface LogEntry {
   at: string;
-  stage: "brief" | "collect" | "clean" | "classify" | "synthesize" | "kit" | "audit";
+  stage: "brief" | "collect" | "clean" | "classify" | "synthesize" | "kit" | "audit" | "report";
   summary: string;
   details?: string;
 }
@@ -207,6 +252,7 @@ export interface Study {
   classifications: Classification[];
   insights: Insight[];
   kit?: ResearchKit;
+  synthesis?: Synthesis;
   audits: Audit[];
   log: LogEntry[];
 }

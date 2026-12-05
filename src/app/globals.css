@@ -84,3 +84,26 @@ body {
 @utility chip {
   @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap;
 }
+
+/* Print and PDF: always light, no page-breaks inside cards. */
+@media print {
+  :root {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --ink: #18181b;
+    --muted: #55555c;
+    --line: #dcdcd7;
+    --accent: #0d7680;
+    --accent-soft: #e0f1f1;
+    --danger: #a3123f;
+    --danger-soft: #fbe3ea;
+    --warn: #8a5100;
+    --warn-soft: #fdf0d9;
+    --ok: #19703d;
+    --ok-soft: #e1f3e6;
+  }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .card, blockquote, tr { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+  @page { margin: 16mm 14mm; }
+}
