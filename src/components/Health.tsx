@@ -4,7 +4,7 @@ import { call } from "./api";
 
 interface Probe { ok: boolean; ms: number; error?: string }
 interface H {
-  ollamaHost: string; textModel: string; visionModel: string; ollamaKeyInEnv: boolean; redditConfigured: boolean;
+  ollamaHost: string; textModel: string; visionModel: string; ollamaKeyInEnv: boolean; redditConfigured: boolean; xConfigured?: boolean;
   text?: Probe; vision?: Probe;
 }
 
@@ -36,6 +36,7 @@ export default function Health({ compact = false }: { compact?: boolean }) {
     { name: "Text model", value: h.textModel, state: st(h.text), note: h.text ? (h.text.ok ? `${(h.text.ms / 1000).toFixed(1)}s round trip` : h.text.error) : "not tested" },
     { name: "Vision model", value: h.visionModel, state: st(h.vision), note: h.vision ? (h.vision.ok ? `${(h.vision.ms / 1000).toFixed(1)}s round trip` : h.vision.error) : "not tested" },
     { name: "Reddit API", value: h.redditConfigured ? "credentials set" : "not configured", state: (h.redditConfigured ? "ok" : "bad") as "ok" | "bad", note: h.redditConfigured ? "app-only OAuth" : "uploads still work" },
+    { name: "X API", value: h.xConfigured ? "bearer token set" : "not configured", state: (h.xConfigured ? "ok" : "bad") as "ok" | "bad", note: h.xConfigured ? "recent search, pay-per-use" : "uploads still work" },
   ];
   return (
     <div className={compact ? "" : "card"}>

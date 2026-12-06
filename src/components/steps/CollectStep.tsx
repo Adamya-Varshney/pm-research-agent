@@ -8,6 +8,10 @@ const UPLOAD_SOURCES: Source[] = ["x", "facebook_group", "interview", "survey", 
 
 export default function CollectStep({ study, setStudy, run, busy, go }: StepProps) {
   const [reddit, setReddit] = useState<boolean | null>(null);
+  const [x, setX] = useState<{ ok: boolean; price: number } | null>(null);
+  const [xPerQuery, setXPerQuery] = useState(25);
+  const [xMax, setXMax] = useState(200);
+  const [xReplies, setXReplies] = useState(false);
   const [timeframe, setTimeframe] = useState("year");
   const [perQuery, setPerQuery] = useState(15);
   const [threads, setThreads] = useState(12);
@@ -17,7 +21,12 @@ export default function CollectStep({ study, setStudy, run, busy, go }: StepProp
   const [note, setNote] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { call<{ redditConfigured: boolean }>("/api/health").then((h) => setReddit(h.redditConfigured)).catch(() => setReddit(false)); }, []);
+  useEffect(() => {
+    call<{ redditConfigured: boolean; xConfigured: boolean; xPricePerPost: number }>("/api/health")
+      .then((h) => { setReddit(h.redditConfigured); setX({ ok: h.xConfigured, price: h.xPricePerPost }); })
+      .catch(() => { setReddit(false); setX({ ok: false, price: 0.005 }); });
+  }, []);
+  const xReads = Math.min(xMax, study.brief.searchQueries.length * xPerQuery);
 
   const counts = useMemo(() => {
     const m = new Map<Source, number>();
@@ -36,6 +45,35 @@ export default function CollectStep({ study, setStudy, run, busy, go }: StepProp
         </div>
       )}
       <div className="grid gap-6 lg:grid-cols-2">
+        <section className="card grid content-start gap-4">
+          <div>
+            <h2 className="text-lg font-bold">X</h2>
+            <p className="hint">Searches posts from the last 7 days with the brief&apos;s {study.brief.searchQueries.length} queries, without retweets or ads. Uses X&apos;s official API, which charges per post read, so every run has a hard cap.</p>
+          </div>
+          {x && !x.ok && (
+            <p className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">X isn&apos;t configured. Set X_BEARER_TOKEN (see README), or upload exports instead.</p>
+          )}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div>
+              <label className="label" htmlFor="xpq">Posts / query</label>
+              <input id="xpq" type="number" min={10} max={500} step={10} className="input" value={xPerQuery} onChange={(e) => setXPerQuery(+e.target.value)} />
+            </div>
+            <div>
+              <label className="label" htmlFor="xmax">Cap per run</label>
+              <input id="xmax" type="number" min={10} max={1000} step={10} className="input" value={xMax} onChange={(e) => setXMax(+e.target.value)} />
+            </div>
+            <label className="col-span-2 flex items-center gap-2 self-end pb-2 text-sm sm:col-span-1">
+              <input type="checkbox" checked={xReplies} onChange={(e) => setXReplies(e.target.checked)} /> Include replies
+            </label>
+          </div>
+          <p className="hint">Up to {xReads} posts read, about <b className="text-ink">${(xReads * (x?.price ?? 0.005)).toFixed(2)}</b> at ${(x?.price ?? 0.005).toFixed(3)} per post. Check X&apos;s current price in its Developer Console.</p>
+          <button className="btn-primary" disabled={!!busy || !approved || !x?.ok} onClick={() => run("Collecting from X", async () => {
+            const r = await call<{ study: Study; read: number; fetched: number; added: number; duplicates: number; cost: number }>(`/api/studies/${study.id}/x`, json("POST", { postsPerQuery: xPerQuery, maxPosts: xMax, includeReplies: xReplies }));
+            setStudy(r.study);
+            setNote(`X: ${r.read} posts read (about $${r.cost.toFixed(2)}), ${r.added} added, ${r.duplicates} duplicates skipped.`);
+          })}>Collect from X</button>
+        </section>
+
         <section className="card grid content-start gap-4">
           <div>
             <h2 className="text-lg font-bold">Reddit</h2>
@@ -68,10 +106,10 @@ export default function CollectStep({ study, setStudy, run, busy, go }: StepProp
           })}>Collect from Reddit</button>
         </section>
 
-        <section className="card grid content-start gap-4">
+        <section className="card grid content-start gap-4 lg:col-span-2">
           <div>
             <h2 className="text-lg font-bold">Upload or paste</h2>
-            <p className="hint">For X and Facebook groups, use exports you&apos;re allowed to use or paste posts by hand; this app never scrapes them. Also for survey answers and interview transcripts.</p>
+            <p className="hint">For Facebook groups (no API exists) and older X posts, use exports you&apos;re allowed to use or paste posts by hand; this app never scrapes. Also for survey answers and interview transcripts.</p>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
