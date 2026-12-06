@@ -3,7 +3,7 @@
 Turn a problem statement into evidence you can defend, then check your designs against it.
 
 1. **Brief**: an LLM drafts research questions, hypotheses, search queries and subreddits. You edit and approve them before any data is collected.
-2. **Collect**: Reddit through its official Data API, plus uploads (CSV, JSON or pasted text) for X, Facebook groups, surveys and interview transcripts.
+2. **Collect**: X (recent search, pay-per-use with a cost cap) and Reddit through their official APIs, plus uploads (CSV, JSON or pasted text) for Facebook groups, older posts, surveys and interview transcripts.
 3. **Insights**: every post is classified (pain, workaround, feature request, willingness to pay, competitor mention, praise). Themes are scored by **distinct authors**, and every quote is **verified word for word** against its source.
 4. **Primary kit**: an interview guide (Mom Test style), a screener and a survey aimed at what the secondary data can't answer.
 5. **UI audit**: a vision model audits uploaded wireframes and mockups against Nielsen's heuristics **and** your research insights: which user pains the screen addresses, and which it misses.
@@ -34,16 +34,23 @@ Behind an HTTP proxy (corporate network, some cloud sandboxes), Node's `fetch` i
 
 Ollama Cloud returns HTTP 402 when the account has no usage credits; the app reports that clearly. Use **Test model connection** on the home page to check both models.
 
+### X
+
+1. In the [X Developer Console](https://console.x.com), create a project and app, buy usage credits, and copy the app's **Bearer Token** (Keys and tokens).
+2. Set `X_BEARER_TOKEN`. Optional: `X_PRICE_PER_POST` (default `0.005` USD) for the cost estimate, if X's price changes.
+
+The app calls **recent search** (`GET /2/tweets/search/recent`, posts from the last 7 days) with the brief's queries, excluding retweets, ads and, by default, replies. X bills pay-per-use **per post returned**, so the Collect step shows the estimated cost before each run and stops at a hard per-run cap (default 200 posts, max 1,000). It never requests user objects (billed separately, and handles aren't needed); authors are stored only as one-way hashes. For posts older than 7 days, upload an export.
+
 ### Reddit
 
-1. Sign in to Reddit and create an app at <https://www.reddit.com/prefs/apps> (type *script* is simplest). Reddit may ask you to register for API access first; follow its prompts.
-2. Put the client id (under the app name) and secret into `REDDIT_CLIENT_ID` and `REDDIT_CLIENT_SECRET`, and set a descriptive `REDDIT_USER_AGENT`.
+1. Reddit now gates Data API access behind its **Responsible Builder Policy**: you must request access and be approved before you can create credentials. Third-party reports (not confirmed from Reddit's own pages) say new public API requests closed on 31 Oct 2026 and public access ends in March 2027; academic researchers are directed to the Reddit for Researchers program. Check Reddit's Data API Wiki for the current rules.
+2. With an approved *script* app, put the client id and secret into `REDDIT_CLIENT_ID` and `REDDIT_CLIENT_SECRET`, and set a descriptive `REDDIT_USER_AGENT`.
 
-The app uses app-only OAuth, respects Reddit's rate-limit headers and never scrapes HTML. Reddit's free API tier covers **personal, non-commercial use**; commercial use needs a separate agreement with Reddit.
+The app uses app-only OAuth, respects Reddit's rate-limit headers and never scrapes HTML. Reddit's free API tier covers **personal, non-commercial use**; commercial use needs a separate agreement with Reddit. Without credentials, upload exports instead.
 
-### X and Facebook groups
+### Facebook groups and older posts
 
-There is no free, permitted way to collect these automatically (Meta removed its Groups API in 2024; X's read API is paid). Use exports you are allowed to use, or paste posts in by hand. CSV and JSON columns are matched flexibly: `text`/`body`/`content`, `author`/`username`, `url`/`link`, `date`/`created_at`, `channel`/`group`.
+Meta removed its Groups API in 2024, so there is no permitted way to collect group posts automatically. Use exports you are allowed to use, or paste posts in by hand. CSV and JSON columns are matched flexibly: `text`/`body`/`content`, `author`/`username`, `url`/`link`, `date`/`created_at`, `channel`/`group`.
 
 ## How the evidence stays honest
 
