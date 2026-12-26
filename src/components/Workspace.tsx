@@ -64,7 +64,7 @@ export default function Workspace() {
   const relevant = study.classifications.filter((c) => c.relevance >= 0.5 && c.kind !== "other").length;
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{study.title}</h1>
