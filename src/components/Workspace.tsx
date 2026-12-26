@@ -16,6 +16,8 @@ export interface StepProps {
   /** Run an async action with a busy label and error capture. */
   run: (label: string, fn: () => Promise<void>) => Promise<void>;
   busy: string;
+  /** Update the busy label while an action runs (for progress). */
+  status: (label: string) => void;
   go: (tab: Tab) => void;
 }
 
@@ -60,7 +62,7 @@ export default function Workspace() {
 
   if (!study) return <p className={err ? "text-danger" : "hint"}>{err || "Loading study…"}</p>;
 
-  const props: StepProps = { study, setStudy, run, busy, go: setTab };
+  const props: StepProps = { study, setStudy, run, busy, status: setBusy, go: setTab };
   const relevant = study.classifications.filter(isEvidence).length;
 
   return (

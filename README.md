@@ -61,6 +61,30 @@ The app uses app-only OAuth, respects Reddit's rate-limit headers and never scra
 
 Meta removed its Groups API in 2024, so there is no permitted way to collect group posts automatically. Use exports you are allowed to use, or paste posts in by hand. CSV and JSON columns are matched flexibly: `text`/`body`/`content`, `author`/`username`, `url`/`link`, `date`/`created_at`, `channel`/`group`.
 
+## Deploy to Netlify
+
+The repo is ready for Netlify: `netlify.toml` sets the build, and Netlify installs its Next.js adapter automatically.
+
+1. In Netlify, choose **Add new project → Import an existing project → GitHub**, and pick this repository. Keep the detected build settings.
+2. Under **Project configuration → Environment variables**, add:
+
+   | Variable | Value | Notes |
+   |---|---|---|
+   | `OLLAMA_API_KEY` | your Ollama Cloud key | Mark it as a secret |
+   | `APP_PASSWORD` | a password you choose | **Strongly recommended:** without it, anyone with the link can spend your Ollama and X credits |
+   | `AUTHOR_SALT` | any long random string | Set once and keep it; changing it splits authors in existing studies |
+   | `X_BEARER_TOKEN` | your X token | Optional; mark it as a secret. Only needed for collecting from X |
+
+3. Deploy, open the site, and enter the password when the browser asks (any username works).
+
+**How it differs from running locally**
+
+- **Storage.** Netlify's functions can't keep files between requests, so studies and wireframes are saved in Netlify Blobs (store `studies`, visible under the project's **Blobs** tab). Studies from your own machine don't move across automatically; use the upload step to bring data in.
+- **60 seconds per request.** Netlify stops any request after 60 seconds, so analysis runs in batches of 60 posts (about 15 seconds each with `gpt-oss:120b`) and the page shows progress. A slower model may need a smaller `CLASSIFY_CHUNK`.
+- **Uploads up to about 6 MB** per file, Netlify's request limit. Split bigger exports into several files.
+
+Storage is picked by `STORAGE` (`fs` or `blobs`); without it, Blobs is used on Netlify and files everywhere else.
+
 ## How the evidence stays honest
 
 - **Verbatim quotes only.** The model must copy a sentence from the post; code checks it appears in the stored text (ignoring case and punctuation) and drops it if not.
@@ -80,7 +104,7 @@ samples/        SYNTHETIC test data and a test wireframe: never real evidence
 tests/          unit tests for quote checks, privacy, ingestion and scoring
 ```
 
-Studies are saved as JSON under `data/studies/` (git-ignored). Set `DATA_DIR` to store them elsewhere.
+Studies are saved as JSON under `data/studies/` (git-ignored); set `DATA_DIR` to store them elsewhere. On Netlify they go to Netlify Blobs instead (see above).
 
 ## Scripts
 
@@ -95,4 +119,4 @@ npm run typecheck  # route types + TypeScript
 
 - Language models misclassify; spot-check the evidence behind any insight you act on.
 - Reddit over-represents some groups and vocal users. Treat themes as hypotheses to test in the primary research.
-- Analysis runs in a single request; on a slow local model, large studies can take several minutes.
+- On a slow local model, large studies can take several minutes to analyse.

@@ -7,7 +7,9 @@ import { call, json } from "../api";
 
 const CONF: Record<Insight["confidence"], string> = { high: "bg-ok-soft text-ok", medium: "bg-warn-soft text-warn", low: "bg-danger-soft text-danger" };
 
-export default function InsightsStep({ study, setStudy, run, busy, go }: StepProps) {
+type ClassifyStep = { study: Study; remaining: number; attempted: number };
+
+export default function InsightsStep({ study, setStudy, run, busy, status, go }: StepProps) {
   const posts = useMemo(() => new Map(study.posts.map((p) => [p.id, p])), [study.posts]);
   const cls = useMemo(() => new Map(study.classifications.map((c) => [c.postId, c])), [study.classifications]);
   const unclassified = study.posts.length - study.classifications.length;
@@ -41,8 +43,19 @@ export default function InsightsStep({ study, setStudy, run, busy, go }: StepPro
                 setStudy(await call<Study>(`/api/studies/${study.id}/analyze`, json("POST", { synthesizeOnly: true })));
               })}>Re-synthesize</button>
             )}
-            <button className="btn-primary" disabled={!!busy || !study.posts.length} onClick={() => run(unclassified ? `Classifying ${unclassified} posts and synthesizing` : "Synthesizing insights", async () => {
-              setStudy(await call<Study>(`/api/studies/${study.id}/analyze`, json("POST", {})));
+            <button className="btn-primary" disabled={!!busy || !study.posts.length} onClick={() => run(unclassified ? `Classifying ${unclassified} posts` : "Synthesizing insights", async () => {
+              // Classify in short requests (hosting limits cap each at about 60 s), then synthesize.
+              const total = unclassified;
+              let left = unclassified;
+              while (left > 0) {
+                const r = await call<ClassifyStep>(`/api/studies/${study.id}/analyze`, json("POST", { step: "classify" }));
+                setStudy(r.study);
+                if (r.remaining >= left) break; // the model skipped every post in this chunk: stop rather than loop
+                left = r.remaining;
+                if (left > 0) status(`Classified ${total - left} of ${total} posts`);
+              }
+              status("Synthesizing insights");
+              setStudy(await call<Study>(`/api/studies/${study.id}/analyze`, json("POST", { synthesizeOnly: true })));
             })}>{unclassified ? `Analyze ${unclassified} new posts` : "Run analysis"}</button>
           </div>
         </div>
