@@ -44,14 +44,14 @@ export default function CollectStep({ study, setStudy, run, busy, go }: StepProp
           Approve the research brief first. <button className="font-semibold underline" onClick={() => go("brief")}>Go to the brief</button>
         </div>
       )}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="card grid content-start gap-4">
           <div>
             <h2 className="text-lg font-bold">X</h2>
             <p className="hint">Searches posts from the last 7 days with the brief&apos;s {study.brief.searchQueries.length} queries, without retweets or ads. Uses X&apos;s official API, which charges per post read, so every run has a hard cap.</p>
           </div>
           {x && !x.ok && (
-            <p className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">X isn&apos;t configured. Set X_BEARER_TOKEN (see README), or upload exports instead.</p>
+            <p className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn wrap-anywhere">X isn&apos;t configured. Set X_BEARER_TOKEN (see README), or upload exports instead.</p>
           )}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div>
@@ -80,7 +80,7 @@ export default function CollectStep({ study, setStudy, run, busy, go }: StepProp
             <p className="hint">Searches with the brief&apos;s {study.brief.searchQueries.length} queries in {study.brief.subreddits.length ? `${study.brief.subreddits.length} subreddits` : "all of Reddit"}, then reads top comments on the busiest threads. Uses the official API only.</p>
           </div>
           {reddit === false && (
-            <p className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">Reddit isn&apos;t configured. Set REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET (see README), or upload exports instead.</p>
+            <p className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn wrap-anywhere">Reddit isn&apos;t configured. Set REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET (see README), or upload exports instead.</p>
           )}
           <div className="grid grid-cols-3 gap-3">
             <div>

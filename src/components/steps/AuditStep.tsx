@@ -61,7 +61,10 @@ export default function AuditStep({ study, setStudy, run, busy, go }: StepProps)
           </div>
         </div>
         <div className="grid min-h-48 place-items-center overflow-hidden rounded-lg border border-dashed border-line bg-bg">
-          {preview ? <img src={preview} alt="Selected screen" className="max-h-80 w-auto object-contain" /> : <span className="hint">Preview</span>}
+          {preview ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a local blob: preview, which next/image cannot optimise
+            <img src={preview} alt="Selected screen" className="max-h-80 w-auto object-contain" />
+          ) : <span className="hint">Preview</span>}
         </div>
       </section>
 
@@ -89,6 +92,7 @@ function AuditCard({ a, study, setStudy, run, busy }: { a: Audit } & Pick<StepPr
       <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div className="grid content-start gap-4">
           <a href={`/api/studies/${study.id}/image?file=${a.imageFile}`} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-lg border border-line bg-bg">
+            {/* eslint-disable-next-line @next/next/no-img-element -- served by our own API route, already sized for display */}
             <img src={`/api/studies/${study.id}/image?file=${a.imageFile}`} alt={a.imageName} className="mx-auto max-h-[28rem] w-auto object-contain" />
           </a>
           <p>{a.screenSummary}</p>
