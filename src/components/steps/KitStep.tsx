@@ -8,7 +8,7 @@ const TYPE: Record<string, string> = { single_choice: "Single choice", multi_cho
 export default function KitStep({ study, setStudy, run, busy, go }: StepProps) {
   const k = study.kit;
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <section className="card flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl">
           <h2 className="text-lg font-bold">Primary research kit</h2>

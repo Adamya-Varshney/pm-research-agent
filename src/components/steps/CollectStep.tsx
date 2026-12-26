@@ -12,6 +12,7 @@ export default function CollectStep({ study, setStudy, run, busy, go }: StepProp
   const [xPerQuery, setXPerQuery] = useState(25);
   const [xMax, setXMax] = useState(200);
   const [xReplies, setXReplies] = useState(false);
+  const [xNoLinks, setXNoLinks] = useState(true);
   const [timeframe, setTimeframe] = useState("year");
   const [perQuery, setPerQuery] = useState(15);
   const [threads, setThreads] = useState(12);
@@ -38,7 +39,7 @@ export default function CollectStep({ study, setStudy, run, busy, go }: StepProp
   const recent = [...study.posts].reverse().slice(0, 40);
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       {!approved && (
         <div className="rounded-lg border border-warn bg-warn-soft px-4 py-3 text-sm text-warn">
           Approve the research brief first. <button className="font-semibold underline" onClick={() => go("brief")}>Go to the brief</button>
@@ -48,7 +49,7 @@ export default function CollectStep({ study, setStudy, run, busy, go }: StepProp
         <section className="card grid content-start gap-4">
           <div>
             <h2 className="text-lg font-bold">X</h2>
-            <p className="hint">Searches posts from the last 7 days with the brief&apos;s {study.brief.searchQueries.length} queries, without retweets or ads. Uses X&apos;s official API, which charges per post read, so every run has a hard cap.</p>
+            <p className="hint">Searches posts from the last 7 days with the brief&apos;s {study.brief.searchQueries.length} {study.brief.searchQueries.length === 1 ? "query" : "queries"}, without retweets or ads. Uses X&apos;s official API, which charges per post read, so every run has a hard cap.</p>
           </div>
           {x && !x.ok && (
             <p className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn wrap-anywhere">X isn&apos;t configured. Set X_BEARER_TOKEN (see README), or upload exports instead.</p>
@@ -65,10 +66,13 @@ export default function CollectStep({ study, setStudy, run, busy, go }: StepProp
             <label className="col-span-2 flex items-center gap-2 self-end pb-2 text-sm sm:col-span-1">
               <input type="checkbox" checked={xReplies} onChange={(e) => setXReplies(e.target.checked)} /> Include replies
             </label>
+            <label className="col-span-2 flex items-center gap-2 text-sm sm:col-span-3">
+              <input type="checkbox" checked={xNoLinks} onChange={(e) => setXNoLinks(e.target.checked)} /> Skip posts with links <span className="hint">(cuts some promotion before you pay for it; the analysis step removes the rest)</span>
+            </label>
           </div>
           <p className="hint">Up to {xReads} posts read, about <b className="text-ink">${(xReads * (x?.price ?? 0.005)).toFixed(2)}</b> at ${(x?.price ?? 0.005).toFixed(3)} per post. Check X&apos;s current price in its Developer Console.</p>
           <button className="btn-primary" disabled={!!busy || !approved || !x?.ok} onClick={() => run("Collecting from X", async () => {
-            const r = await call<{ study: Study; read: number; fetched: number; added: number; duplicates: number; cost: number }>(`/api/studies/${study.id}/x`, json("POST", { postsPerQuery: xPerQuery, maxPosts: xMax, includeReplies: xReplies }));
+            const r = await call<{ study: Study; read: number; fetched: number; added: number; duplicates: number; cost: number }>(`/api/studies/${study.id}/x`, json("POST", { postsPerQuery: xPerQuery, maxPosts: xMax, includeReplies: xReplies, excludeLinks: xNoLinks }));
             setStudy(r.study);
             setNote(`X: ${r.read} posts read (about $${r.cost.toFixed(2)}), ${r.added} added, ${r.duplicates} duplicates skipped.`);
           })}>Collect from X</button>
@@ -77,7 +81,7 @@ export default function CollectStep({ study, setStudy, run, busy, go }: StepProp
         <section className="card grid content-start gap-4">
           <div>
             <h2 className="text-lg font-bold">Reddit</h2>
-            <p className="hint">Searches with the brief&apos;s {study.brief.searchQueries.length} queries in {study.brief.subreddits.length ? `${study.brief.subreddits.length} subreddits` : "all of Reddit"}, then reads top comments on the busiest threads. Uses the official API only.</p>
+            <p className="hint">Searches with the brief&apos;s {study.brief.searchQueries.length} {study.brief.searchQueries.length === 1 ? "query" : "queries"} in {study.brief.subreddits.length ? `${study.brief.subreddits.length} subreddits` : "all of Reddit"}, then reads top comments on the busiest threads. Uses the official API only.</p>
           </div>
           {reddit === false && (
             <p className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn wrap-anywhere">Reddit isn&apos;t configured. Set REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET (see README), or upload exports instead.</p>

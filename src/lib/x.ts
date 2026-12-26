@@ -23,6 +23,8 @@ export interface XOptions {
   /** Hard cap across all queries in this run; X bills each post returned. */
   maxPosts: number;
   includeReplies: boolean;
+  /** Skip posts that carry a link: most promotion does, while people describing their own problem rarely link out. */
+  excludeLinks: boolean;
   lang: string;
 }
 
@@ -43,13 +45,13 @@ interface SearchPage {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Build an X search query from a plain phrase: no retweets, no ads, one language, optionally no replies. */
-export function buildXQuery(phrase: string, o: Pick<XOptions, "includeReplies" | "lang">) {
+/** Build an X search query from a plain phrase: no retweets, no ads, one language, optionally no replies or links. */
+export function buildXQuery(phrase: string, o: Pick<XOptions, "includeReplies" | "lang"> & { excludeLinks?: boolean }) {
   const clean = phrase.replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
   const words = clean.split(" ");
   // Short phrases match better as an exact phrase; longer ones as all-words-anywhere.
   const core = words.length >= 2 && words.length <= 3 ? `"${clean.replace(/"/g, "")}"` : `(${clean})`;
-  const q = `${core} -is:retweet -is:nullcast${o.includeReplies ? "" : " -is:reply"}${o.lang ? ` lang:${o.lang}` : ""}`;
+  const q = `${core} -is:retweet -is:nullcast${o.includeReplies ? "" : " -is:reply"}${o.excludeLinks ? " -has:links" : ""}${o.lang ? ` lang:${o.lang}` : ""}`;
   return q.slice(0, 512);
 }
 

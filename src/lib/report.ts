@@ -54,6 +54,8 @@ export function toMarkdown(s: Study): string {
   h2(5, "Method and sample");
   L.push(`- **Funnel:** ${f.posts} collected → ${f.classified} classified → ${f.relevant} relevant → ${f.verifiedQuotes} with a verified quote.`);
   L.push(`- **Sources:** ${f.bySource.map((x) => `${x.label} ${x.posts}`).join(", ") || "none"}.`);
+  if (f.signal.length)
+    L.push(`- **User voice by source:** ${f.signal.map((r) => `${r.label} ${r.evidence} of ${r.classified} classified (${Math.round((r.evidence / Math.max(1, r.classified)) * 100)}%)${r.promotional ? `, ${r.promotional} promotional excluded` : ""}`).join("; ")}.`);
   L.push(`- **Communities:** ${f.topChannels.map((c) => `${c.channel} (${c.posts})`).join(", ") || "none"}.`);
   if (f.dateRange) L.push(`- **Dates:** ${f.dateRange.from} to ${f.dateRange.to}.`);
   L.push("- **Score** = distinct people × average intensity (1–3) × recency weight (0.5–1).");
