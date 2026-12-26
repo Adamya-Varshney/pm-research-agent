@@ -1,7 +1,14 @@
 export async function call<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error ?? `Request failed (${res.status})`);
+  if (!res.ok) {
+    const msg = (data as { error?: string }).error;
+    if (msg) throw new Error(msg);
+    if (res.status === 401) throw new Error("Sign-in needed: reload the page and enter the app password.");
+    if (res.status === 502 || res.status === 504)
+      throw new Error(`The server stopped before finishing (${res.status}). Hosted apps cap each request at about 60 seconds; try again, or work with fewer posts at a time.`);
+    throw new Error(`Request failed (${res.status})`);
+  }
   return data as T;
 }
 

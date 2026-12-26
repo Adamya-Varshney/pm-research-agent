@@ -6,17 +6,28 @@ import { handle } from "@/lib/http";
 
 export const maxDuration = 800;
 const MAX_CLASSIFY = Number(process.env.MAX_CLASSIFY ?? 400);
+/** Posts per request in step mode. About 15 s with gpt-oss:120b, inside a 60-second hosting limit (Netlify). */
+const CLASSIFY_CHUNK = Math.max(1, Number(process.env.CLASSIFY_CHUNK ?? 60));
 
-/** Classify any unclassified posts, then synthesize scored insights. Body: { synthesizeOnly?: boolean } */
+/**
+ * Classify unclassified posts, then synthesize scored insights.
+ * Body: { step?: "classify", synthesizeOnly?: boolean }
+ * - step "classify": classify one chunk only and return { study, remaining }. The UI repeats it until
+ *   remaining is 0, then asks for synthesis, so no single request runs long on serverless hosts.
+ * - synthesizeOnly: skip classification.
+ * - neither: classify up to MAX_CLASSIFY posts and synthesize in one request (fine on your own server).
+ */
 export const POST = handle(async (req: Request, ctx: RouteContext<"/api/studies/[id]/analyze">) => {
   const { id } = await ctx.params;
   const body = await req.json().catch(() => ({}));
   let s = await getStudy(id);
   if (!s.posts.length) throw new Error("Collect or upload some feedback first.");
 
+  const stepMode = body.step === "classify";
   if (!body.synthesizeOnly) {
     const done = new Set(s.classifications.map((c) => c.postId));
-    const todo = s.posts.filter((p) => !done.has(p.id)).slice(0, MAX_CLASSIFY);
+    const pending = s.posts.filter((p) => !done.has(p.id));
+    const todo = pending.slice(0, stepMode ? CLASSIFY_CHUNK : MAX_CLASSIFY);
     if (todo.length) {
       const t0 = Date.now();
       let relevant = 0, quotes = 0;
@@ -34,6 +45,10 @@ export const POST = handle(async (req: Request, ctx: RouteContext<"/api/studies/
            r.failed ? `${r.failed} posts failed and stay unclassified (run again to retry): ${r.errors[0]}` : ""].filter(Boolean).join("\n") || undefined);
       });
       if (r.classified === 0 && r.failed) throw new LLMError(`Classification failed: ${r.errors[0]}`);
+    }
+    if (stepMode) {
+      const have = new Set(s.classifications.map((c) => c.postId));
+      return Response.json({ study: s, remaining: s.posts.filter((p) => !have.has(p.id)).length, attempted: todo.length });
     }
   }
 
