@@ -1,5 +1,7 @@
 # Research Agent
 
+![Research Agent: from a problem statement to evidence you can defend. X, Reddit and interview data flow into 263 posts classified, 28 real user voices and 3 defensible themes, then an insight card and a wireframe audit.](docs/cover.png)
+
 Turn a problem statement into evidence you can defend, then check your designs against it.
 
 1. **Brief**: an LLM drafts research questions, hypotheses, search queries and subreddits. You edit and approve them before any data is collected.
