@@ -7,9 +7,9 @@ import { newId } from "./store";
 // "Created UTC" and "createdUtc" all read as "createdutc". Nested objects are flattened one level
 // ({ author: { userName } } becomes "authorusername") so scraper exports keep distinct authors.
 const PICK = {
-  text: ["text", "fulltext", "body", "selftext", "content", "message", "comment", "commentbody", "post", "posttext", "description", "caption", "review", "answer", "response"],
+  text: ["text", "fulltext", "body", "selftext", "content", "message", "comment", "commentbody", "post", "posttext", "description", "caption", "review", "answer", "response", "quote", "note", "notes", "observation", "transcript", "verbatim", "feedback"],
   title: ["title", "linktitle", "subject", "headline"],
-  author: ["author", "authorusername", "authorscreenname", "authorhandle", "authorname", "authorid", "username", "user", "userusername", "userscreenname", "username", "handle", "screenname", "fromname", "from", "fromid", "name"],
+  author: ["author", "authorusername", "authorscreenname", "authorhandle", "authorname", "authorid", "username", "user", "userusername", "userscreenname", "username", "handle", "screenname", "fromname", "from", "fromid", "name", "participant", "participantid", "respondent", "respondentid", "interviewee"],
   url: ["url", "permalink", "permalinkurl", "posturl", "tweeturl", "link"],
   date: ["date", "createdutc", "createdat", "created", "createdtime", "timestamp", "publishedat", "postedat", "posted", "datetime", "time"],
   channel: ["channel", "subreddit", "groupname", "group", "community", "forum"],
@@ -131,8 +131,19 @@ export function parseUpload(content: string, kind: "csv" | "json" | "text", sour
     .split(/\n\s*(?:-{3,}\s*)?\n/)
     .map((b) => b.trim())
     .filter(Boolean);
+  // Interview and survey notes: a block that starts with a participant label ("P3: …", "Participant 3 – …",
+  // "Interviewee 3: …", "R12: …") is credited to that person, so ten quotes from one interviewee count as one
+  // author, not ten. Without a label, each block counts as its own author, as before.
+  if (source === "interview" || source === "survey") {
+    return rowsToPosts(blocks.map((b) => {
+      const m = b.match(SPEAKER);
+      return m ? { text: b.slice(m[0].length).trim(), author: `participant-${m[1].toLowerCase()}` } : { text: b };
+    }).filter((r) => r.text), source, channel);
+  }
   return rowsToPosts(blocks.map((text) => ({ text })), source, channel);
 }
+
+const SPEAKER = /^\s*(?:\*\*)?(?:participant|interviewee|respondent|p|r)\s*#?\s*(\d{1,4})(?:\*\*)?\s*[:\-–—)]\s*/i;
 
 /** Merge new posts into existing ones, dropping near-duplicates (same normalized opening text). */
 export function mergePosts(existing: Post[], incoming: Post[]): { posts: Post[]; added: number; duplicates: number } {
