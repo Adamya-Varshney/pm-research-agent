@@ -128,8 +128,8 @@ export default function CollectStep({ study, setStudy, run, busy, go }: StepProp
             </div>
           </div>
           <div>
-            <label className="label" htmlFor="file">File <span className="hint font-normal">· CSV or JSON with a text/body column, or .txt</span></label>
-            <input id="file" ref={fileRef} type="file" accept=".csv,.json,.txt" className="input text-sm" />
+            <label className="label" htmlFor="file">File <span className="hint font-normal">· CSV, JSON or JSON Lines (Reddit, X and Facebook exports are recognised), or .txt</span></label>
+            <input id="file" ref={fileRef} type="file" accept=".csv,.json,.jsonl,.ndjson,.txt" className="input text-sm" />
           </div>
           <div>
             <label className="label" htmlFor="paste">…or paste posts <span className="hint font-normal">· separate posts with a blank line</span></label>
