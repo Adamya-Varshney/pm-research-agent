@@ -41,6 +41,13 @@ Ollama Cloud returns HTTP 402 when the account has no usage credits; the app rep
 
 The app calls **recent search** (`GET /2/tweets/search/recent`, posts from the last 7 days) with the brief's queries, excluding retweets, ads and, by default, replies. X bills pay-per-use **per post returned**, so the Collect step shows the estimated cost before each run and stops at a hard per-run cap (default 200 posts, max 1,000). It never requests user objects (billed separately, and handles aren't needed); authors are stored only as one-way hashes. For posts older than 7 days, upload an export.
 
+**Promotion on X.** Topic searches on X return mostly marketing: in a live test of "late invoice", about 8 of 10 posts were templates, tips or product pitches. Two defences, in order:
+
+- **At collection** (saves money): "Skip posts with links" is on by default (`-has:links`). It removes some promotion before you pay for it, but not most, because many promoters don't link.
+- **At analysis** (the main guard): the classifier labels posts that talk *to* users rather than *as* one (pitches, tips, scripts, listicles, product announcements) as `promotional`, and they never count as evidence. The Insights step and the report show how many were excluded and each source's user-voice share. A source with 30%+ promotional posts is flagged as a limitation.
+
+The brief also writes search phrases in first-person user language ("my app keeps crashing") rather than topic labels ("app stability"), which tend to find marketers.
+
 ### Reddit
 
 1. Reddit now gates Data API access behind its **Responsible Builder Policy**: you must request access and be approved before you can create credentials. Third-party reports (not confirmed from Reddit's own pages) say new public API requests closed on 31 Oct 2026 and public access ends in March 2027; academic researchers are directed to the Reddit for Researchers program. Check Reddit's Data API Wiki for the current rules.

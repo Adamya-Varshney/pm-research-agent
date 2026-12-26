@@ -1,6 +1,7 @@
 "use client";
 import { useMemo } from "react";
-import { KINDS, KIND_LABELS, SOURCE_LABELS, type Insight, type Study } from "@/lib/types";
+import { KINDS, KIND_LABELS, NON_EVIDENCE, SOURCE_LABELS, isEvidence, type Insight, type Study } from "@/lib/types";
+import { signalBySource } from "@/lib/reportData";
 import type { StepProps } from "../Workspace";
 import { call, json } from "../api";
 
@@ -10,21 +11,24 @@ export default function InsightsStep({ study, setStudy, run, busy, go }: StepPro
   const posts = useMemo(() => new Map(study.posts.map((p) => [p.id, p])), [study.posts]);
   const cls = useMemo(() => new Map(study.classifications.map((c) => [c.postId, c])), [study.classifications]);
   const unclassified = study.posts.length - study.classifications.length;
-  const relevant = study.classifications.filter((c) => c.relevance >= 0.5 && c.kind !== "other");
+  const relevant = study.classifications.filter(isEvidence);
+  const signal = useMemo(() => signalBySource(study), [study]);
+  const promotional = signal.reduce((a, r) => a + r.promotional, 0);
   const verified = study.classifications.filter((c) => c.quoteVerified).length;
-  const kindCounts = KINDS.filter((k) => k !== "other").map((k) => [k, relevant.filter((c) => c.kind === k).length] as const);
+  const kindCounts = KINDS.filter((k) => !NON_EVIDENCE.includes(k)).map((k) => [k, relevant.filter((c) => c.kind === k).length] as const);
   const kmax = Math.max(1, ...kindCounts.map(([, n]) => n));
   const smax = Math.max(1, ...study.insights.map((i) => i.score));
 
   const stats = [
     ["Posts collected", study.posts.length],
     ["Classified", study.classifications.length],
-    ["Relevant", relevant.length],
+    ["User voice (evidence)", relevant.length],
+    ["Promotional, excluded", promotional],
     ["Quotes verified", verified],
   ] as const;
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <section className="card grid gap-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-xl">
@@ -42,7 +46,7 @@ export default function InsightsStep({ study, setStudy, run, busy, go }: StepPro
             })}>{unclassified ? `Analyze ${unclassified} new posts` : "Run analysis"}</button>
           </div>
         </div>
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {stats.map(([k, v]) => (
             <div key={k} className="rounded-lg bg-bg p-3"><dt className="hint">{k}</dt><dd className="text-2xl font-extrabold tabular-nums">{v}</dd></div>
           ))}

@@ -23,6 +23,7 @@ export const POST = handle(async (req: Request, ctx: RouteContext<"/api/studies/
     postsPerQuery: clamp(body.postsPerQuery, 10, 500, 25),
     maxPosts: clamp(body.maxPosts, 10, X_MAX_POSTS_PER_RUN, 200),
     includeReplies: Boolean(body.includeReplies),
+    excludeLinks: body.excludeLinks !== false,
     lang: typeof body.lang === "string" && /^[a-z]{2}$/.test(body.lang) ? body.lang : "en",
   };
   const progress: string[] = [];
@@ -35,7 +36,7 @@ export const POST = handle(async (req: Request, ctx: RouteContext<"/api/studies/
     added = r.added;
     duplicates = r.duplicates;
     log(s, "collect", `X: ${read} posts read (about $${cost.toFixed(2)}), ${posts.length} usable, ${added} new, ${duplicates} duplicates skipped`,
-      `Recent search (last 7 days). Queries: ${queries.join("; ")}. Language: ${opts.lang}. Replies ${opts.includeReplies ? "included" : "excluded"}. Cap: ${opts.maxPosts} posts.`);
+      `Recent search (last 7 days). Queries: ${queries.join("; ")}. Language: ${opts.lang}. Replies ${opts.includeReplies ? "included" : "excluded"}. Posts with links ${opts.excludeLinks ? "excluded" : "included"}. Cap: ${opts.maxPosts} posts.`);
   });
   return Response.json({ study: s, read, fetched: posts.length, added, duplicates, cost, progress });
 });

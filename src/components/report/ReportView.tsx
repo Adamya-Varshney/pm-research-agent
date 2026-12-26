@@ -261,6 +261,9 @@ export default function ReportView() {
                 <span className="text-right tabular-nums">{x.posts}</span>
               </div>
             ))}
+            {facts.promotional > 0 && (
+              <p className="hint">Promotional posts excluded from evidence: {facts.signal.filter((r) => r.promotional).map((r) => `${r.label} ${r.promotional} of ${r.classified}`).join(", ")}. User-voice share: {facts.signal.map((r) => `${r.label} ${pct(r.evidence, r.classified)}`).join(", ")}.</p>
+            )}
             <p className="hint">Communities: {facts.topChannels.map((c) => `${c.channel} (${c.posts})`).join(", ")}</p>
             {facts.dateRange && <p className="hint">Posts dated {facts.dateRange.from} to {facts.dateRange.to}</p>}
           </div>

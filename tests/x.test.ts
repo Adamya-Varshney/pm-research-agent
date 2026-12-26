@@ -6,7 +6,7 @@ const page = (data: unknown[], next?: string) =>
     headers: { "x-rate-limit-remaining": "400", "x-rate-limit-reset": String(Math.floor(Date.now() / 1000) + 900) },
   });
 const tweet = (id: string, text: string, author = "u1") => ({ id, text, author_id: author, created_at: "2026-12-01T10:00:00.000Z", public_metrics: { like_count: 3, retweet_count: 1, reply_count: 2 } });
-const opts = { queries: ["late invoice", "chasing unpaid clients every week"], postsPerQuery: 20, maxPosts: 100, includeReplies: false, lang: "en" };
+const opts = { queries: ["late invoice", "chasing unpaid clients every week"], postsPerQuery: 20, maxPosts: 100, includeReplies: false, excludeLinks: false, lang: "en" };
 
 describe("collectX", () => {
   beforeEach(() => {
@@ -23,6 +23,7 @@ describe("collectX", () => {
     expect(buildXQuery("late invoice", { includeReplies: false, lang: "en" })).toBe('"late invoice" -is:retweet -is:nullcast -is:reply lang:en');
     expect(buildXQuery("clients that never pay (ugh)", { includeReplies: true, lang: "" })).toBe("(clients that never pay ugh) -is:retweet -is:nullcast");
     expect(buildXQuery("x ".repeat(400), { includeReplies: false, lang: "en" }).length).toBeLessThanOrEqual(512);
+    expect(buildXQuery("late invoice", { includeReplies: false, excludeLinks: true, lang: "en" })).toBe('"late invoice" -is:retweet -is:nullcast -is:reply -has:links lang:en');
   });
 
   it("maps posts, paginates, scrubs PII, drops short and duplicate posts, and never stores handles", async () => {

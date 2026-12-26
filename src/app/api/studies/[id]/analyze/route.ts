@@ -1,5 +1,6 @@
 import { getStudy, log, updateStudy } from "@/lib/store";
-import { classifyPosts, synthesize, RELEVANCE_MIN } from "@/lib/agent";
+import { classifyPosts, synthesize } from "@/lib/agent";
+import { isEvidence } from "@/lib/types";
 import { LLMError, TEXT_MODEL } from "@/lib/llm";
 import { handle } from "@/lib/http";
 
@@ -20,7 +21,7 @@ export const POST = handle(async (req: Request, ctx: RouteContext<"/api/studies/
       const t0 = Date.now();
       let relevant = 0, quotes = 0;
       const r = await classifyPosts(s, todo, async (cls) => {
-        relevant += cls.filter((c) => c.relevance >= RELEVANCE_MIN && c.kind !== "other").length;
+        relevant += cls.filter(isEvidence).length;
         quotes += cls.filter((c) => c.quoteVerified).length;
         await updateStudy(id, (st) => {
           const have = new Set(st.classifications.map((c) => c.postId));

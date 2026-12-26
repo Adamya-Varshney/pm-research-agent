@@ -35,7 +35,7 @@ export const BriefSchema = z.object({
   targetUsers: z.string().describe("Who experiences the problem, in one or two sentences"),
   researchQuestions: z.array(z.string()).min(3).describe("At most 8 items"),
   hypotheses: z.array(z.string()).min(2).describe("At most 6 items"),
-  searchQueries: z.array(z.string()).min(3).describe("Short keyword queries, 2-5 words each, as users would phrase them. At most 10 items"),
+  searchQueries: z.array(z.string()).min(3).describe("Short queries, 2-5 words each, in the first-person words a user with the problem would post ('my app keeps crashing'), not topic labels ('app stability'). At most 10 items"),
   subreddits: z.array(z.string()).describe("Subreddit names without the r/ prefix. At most 8 items"),
 });
 export type BriefDraft = z.infer<typeof BriefSchema>;
@@ -53,6 +53,7 @@ export const KINDS = [
   "willingness_to_pay",
   "competitor_mention",
   "praise",
+  "promotional",
   "other",
 ] as const;
 export type Kind = (typeof KINDS)[number];
@@ -64,6 +65,7 @@ export const KIND_LABELS: Record<Kind, string> = {
   willingness_to_pay: "Willingness to pay",
   competitor_mention: "Competitor mention",
   praise: "Praise",
+  promotional: "Promotional",
   other: "Other",
 };
 
@@ -80,6 +82,10 @@ export const ClassificationBatchSchema = z.object({
   ),
 });
 
+/** Kinds that are never evidence: off-topic posts, and marketing that sells to the users we study rather than speaking as one. */
+export const NON_EVIDENCE: readonly Kind[] = ["promotional", "other"];
+export const RELEVANCE_MIN = 0.5;
+
 export interface Classification {
   postId: string;
   relevance: number;
@@ -90,6 +96,9 @@ export interface Classification {
   /** True only when `quote` was found word-for-word in the stored post. */
   quoteVerified: boolean;
 }
+
+/** A classified post counts as evidence when it is on-topic and is a user's own voice. */
+export const isEvidence = (c: Pick<Classification, "relevance" | "kind">) => c.relevance >= RELEVANCE_MIN && !NON_EVIDENCE.includes(c.kind);
 
 export const ThemeSchema = z.object({
   themes: z.array(

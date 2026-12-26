@@ -22,7 +22,7 @@ export default function AuditStep({ study, setStudy, run, busy, go }: StepProps)
   const [preview, setPreview] = useState("");
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <section className="card grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="grid content-start gap-3">
           <div>

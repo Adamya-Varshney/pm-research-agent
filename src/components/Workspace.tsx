@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import type { Study } from "@/lib/types";
+import { isEvidence, type Study } from "@/lib/types";
 import { call } from "./api";
 import BriefStep from "./steps/BriefStep";
 import CollectStep from "./steps/CollectStep";
@@ -61,7 +61,7 @@ export default function Workspace() {
   if (!study) return <p className={err ? "text-danger" : "hint"}>{err || "Loading study…"}</p>;
 
   const props: StepProps = { study, setStudy, run, busy, go: setTab };
-  const relevant = study.classifications.filter((c) => c.relevance >= 0.5 && c.kind !== "other").length;
+  const relevant = study.classifications.filter(isEvidence).length;
 
   return (
     <div className="grid grid-cols-1 gap-6">

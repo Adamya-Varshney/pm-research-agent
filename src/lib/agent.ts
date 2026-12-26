@@ -5,6 +5,7 @@ import {
   KitSchema,
   ThemeSchema,
   SOURCE_LABELS,
+  isEvidence,
   type AuditDraft,
   type BriefDraft,
   type Classification,
@@ -41,7 +42,7 @@ export async function draftBrief(problemStatement: string, context: string): Pro
 Problem statement: ${problemStatement}
 Context: ${context || "(none given)"}
 
-Write research questions a PM must answer before investing, falsifiable hypotheses, short search queries phrased the way real users talk about the problem (not marketing language), and subreddits where these users actually discuss it.`,
+Write research questions a PM must answer before investing, falsifiable hypotheses, short search queries phrased the way real users talk about the problem in the first person, the way "my app keeps crashing" differs from the topic label "app stability" (topic labels mostly find marketers and advice accounts), and subreddits where these users actually discuss it.`,
   });
   return {
     targetUsers: b.targetUsers,
@@ -84,7 +85,8 @@ export async function classifyPosts(
         user: `${briefContext(s)}
 
 Classify each post below for this research. Return one item per post, using its exact id.
-- kind: pain (a problem they have), workaround (how they cope today), feature_request, willingness_to_pay (mentions paying, prices, budgets), competitor_mention (names a product), praise, or other.
+- kind: pain (a problem they have), workaround (how they themselves cope today), feature_request, willingness_to_pay (mentions paying, prices, budgets), competitor_mention (names a product), praise, promotional, or other.
+- promotional: the author is talking TO these users instead of speaking AS one. That covers selling or advertising (tools, courses, services, free samples, "DM me", "link in bio", calls to action, a thread that ends in a pitch), and also advice content written for an audience: tips, how-to lists, "N templates", ready-made scripts, listicles, and business commentary from a vendor or consultant. Use it even when the topic is exactly on-point. Ask: is the author describing something that happened to them or that they do? If not, it is promotional. Watch for two disguises: a question hook followed by steps or scripts ("Client hasn't paid? Three messages, in order: …") is advice, so promotional; and an announcement of a product or feature someone built is promotional, not feature_request (feature_request is a user asking for something). A user who names a product they use is competitor_mention, and a user describing their own coping method is workaround.
 - quote: copy one sentence EXACTLY as written in the post. Do not paraphrase, fix typos or merge sentences. Use "" if nothing is worth quoting.
 
 ${batch.map(postBlock).join("\n\n")}`,
@@ -119,7 +121,7 @@ ${batch.map(postBlock).join("\n\n")}`,
 
 // ---------------- 3. Synthesize themes into scored insights ----------------
 
-export const RELEVANCE_MIN = 0.5;
+export { RELEVANCE_MIN } from "./types";
 const DAY = 86_400_000;
 
 export function scoreInsight(
@@ -171,7 +173,7 @@ export async function synthesize(s: Study): Promise<Insight[]> {
   const posts = new Map(s.posts.map((p) => [p.id, p]));
   const cls = new Map(s.classifications.map((c) => [c.postId, c]));
   const relevant = s.classifications
-    .filter((c) => c.relevance >= RELEVANCE_MIN && c.kind !== "other" && posts.has(c.postId))
+    .filter((c) => isEvidence(c) && posts.has(c.postId))
     .sort((a, b) => b.intensity - a.intensity || b.relevance - a.relevance)
     .slice(0, 400);
   if (relevant.length < 3) throw new Error("Fewer than 3 relevant posts. Collect more data or widen the search before synthesizing.");
