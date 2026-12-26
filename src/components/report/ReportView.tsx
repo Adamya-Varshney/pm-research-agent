@@ -268,6 +268,23 @@ export default function ReportView() {
             {facts.dateRange && <p className="hint">Posts dated {facts.dateRange.from} to {facts.dateRange.to}</p>}
           </div>
         </div>
+        {facts.yields.filter((y) => y.classified >= 3).length > 1 && (
+          <div className="grid gap-2">
+            <h3 className="font-bold">Yield by search phrase or community</h3>
+            <p className="hint">Share of classified posts that became evidence. Low-yield phrases cost money without adding user voice: drop or rewrite them before collecting more.</p>
+            <Table head={["Phrase / community", "Classified", "Evidence", "Yield", "Promotional"]}>
+              {facts.yields.filter((y) => y.classified >= 3).slice(0, 12).map((y) => (
+                <tr key={y.channel}>
+                  <td>{y.channel}</td>
+                  <td className="tabular-nums">{y.classified}</td>
+                  <td className="tabular-nums">{y.evidence}</td>
+                  <td className="tabular-nums font-semibold">{pct(y.evidence, y.classified)}</td>
+                  <td className="tabular-nums">{y.promotional}</td>
+                </tr>
+              ))}
+            </Table>
+          </div>
+        )}
         <div className="card grid gap-2 text-sm">
           <h3 className="font-bold">How insights are scored</h3>
           <p><b>Score</b> = distinct people × average intensity (1–3) × recency weight (0.5–1, older evidence counts less). Counting people rather than posts stops one loud voice from looking like a trend.</p>

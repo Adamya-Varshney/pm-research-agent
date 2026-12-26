@@ -74,6 +74,14 @@ describe("report synthesis", () => {
     expect(out.recommendation.nextSteps).toHaveLength(6);
   });
 
+  it("labels the headline preliminary when every insight is low confidence", async () => {
+    chatJSON.mockResolvedValue({ ...draft(), headline: "Clear need for chasing tools" });
+    expect((await generateSynthesis(study())).headline).toBe("Preliminary: Clear need for chasing tools");
+    chatJSON.mockResolvedValue({ ...draft(), headline: "Clear need for chasing tools" });
+    const strong = study({ insights: [{ ...insight("I1", ["p1", "p2"]), confidence: "medium" }] });
+    expect((await generateSynthesis(strong)).headline).toBe("Clear need for chasing tools");
+  });
+
   it("refuses to write a report before there are insights", async () => {
     await expect(generateSynthesis(study({ insights: [] }))).rejects.toThrow(/analysis first/);
     expect(chatJSON).not.toHaveBeenCalled();

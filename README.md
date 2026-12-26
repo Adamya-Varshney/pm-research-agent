@@ -46,7 +46,9 @@ The app calls **recent search** (`GET /2/tweets/search/recent`, posts from the l
 - **At collection** (saves money): "Skip posts with links" is on by default (`-has:links`). It removes some promotion before you pay for it, but not most, because many promoters don't link.
 - **At analysis** (the main guard): the classifier labels posts that talk *to* users rather than *as* one (pitches, tips, scripts, listicles, product announcements) as `promotional`, and they never count as evidence. The Insights step and the report show how many were excluded and each source's user-voice share. A source with 30%+ promotional posts is flagged as a limitation.
 
-The brief also writes search phrases in first-person user language ("my app keeps crashing") rather than topic labels ("app stability"), which tend to find marketers.
+The brief also writes search phrases in first-person user language ("my app keeps crashing") rather than topic labels ("app stability"), which tend to find marketers, and every phrase must contain the problem's core noun. In two live studies, phrases with it ("my invoices are overdue") turned about 22–26% of their posts into evidence, against about 2% for generic phrases ("I lose money waiting"), which match long unrelated essays. The report's **yield by search phrase** table shows this per phrase, so you can drop the ones that cost money without adding user voice.
+
+**Expect a small sample from X.** Recent search covers only 7 days. For a niche problem, five live runs found the same handful of genuine posts each week (4–9 per 100 read). Treat X as a quick pulse; get depth from uploads of older posts and from interviews.
 
 ### Reddit
 

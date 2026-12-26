@@ -17,9 +17,33 @@ export interface ReportFacts {
   autoLimitations: string[];
   signal: SourceSignal[];
   promotional: number;
+  yields: ChannelYield[];
 }
 
 export const isRelevant = isEvidence;
+
+export interface ChannelYield {
+  channel: string;
+  classified: number;
+  evidence: number;
+  promotional: number;
+}
+
+/** Per search phrase / community: what share of collected posts became evidence. Shows which phrases are worth paying for. */
+export function yieldByChannel(s: Pick<Study, "posts" | "classifications">): ChannelYield[] {
+  const ch = new Map(s.posts.map((p) => [p.id, p.channel]));
+  const m = new Map<string, ChannelYield>();
+  for (const c of s.classifications) {
+    const channel = ch.get(c.postId);
+    if (!channel) continue;
+    const row = m.get(channel) ?? { channel, classified: 0, evidence: 0, promotional: 0 };
+    row.classified++;
+    if (c.kind === "promotional") row.promotional++;
+    else if (isEvidence(c)) row.evidence++;
+    m.set(channel, row);
+  }
+  return [...m.values()].sort((a, b) => b.evidence / b.classified - a.evidence / a.classified || b.classified - a.classified);
+}
 
 export interface SourceSignal {
   source: Source;
@@ -84,6 +108,9 @@ export function reportFacts(s: Study): ReportFacts {
   for (const r of signal)
     if (r.classified >= 10 && r.promotional / r.classified >= 0.3)
       autoLimitations.push(`${Math.round((r.promotional / r.classified) * 100)}% of ${r.label} posts were promotional and were excluded; that source's remaining sample is smaller than it looks.`);
+  for (const r of signal)
+    if (r.classified >= 20 && r.offTopic / r.classified >= 0.5)
+      autoLimitations.push(`${Math.round((r.offTopic / r.classified) * 100)}% of ${r.label} posts were off-topic: the search phrases matched loosely. Tighten them before collecting more from this source.`);
   const unverified = relevant.filter((c) => !c.quoteVerified).length;
   if (unverified) autoLimitations.push(`${unverified} relevant posts had no quote that could be verified word for word; their summaries are model-written.`);
   if (s.posts.length > s.classifications.length)
@@ -110,6 +137,7 @@ export function reportFacts(s: Study): ReportFacts {
     autoLimitations,
     signal,
     promotional,
+    yields: yieldByChannel(s),
   };
 }
 

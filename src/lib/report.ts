@@ -56,6 +56,12 @@ export function toMarkdown(s: Study): string {
   L.push(`- **Sources:** ${f.bySource.map((x) => `${x.label} ${x.posts}`).join(", ") || "none"}.`);
   if (f.signal.length)
     L.push(`- **User voice by source:** ${f.signal.map((r) => `${r.label} ${r.evidence} of ${r.classified} classified (${Math.round((r.evidence / Math.max(1, r.classified)) * 100)}%)${r.promotional ? `, ${r.promotional} promotional excluded` : ""}`).join("; ")}.`);
+  const yl = f.yields.filter((y) => y.classified >= 3);
+  if (yl.length > 1) {
+    L.push("", "**Yield by search phrase or community** (share of classified posts that became evidence)", "", "| Phrase / community | Classified | Evidence | Yield | Promotional |", "|---|---:|---:|---:|---:|");
+    for (const y of yl.slice(0, 12)) L.push(`| ${y.channel.replace(/\|/g, "\\|")} | ${y.classified} | ${y.evidence} | ${Math.round((y.evidence / y.classified) * 100)}% | ${y.promotional} |`);
+    L.push("");
+  }
   L.push(`- **Communities:** ${f.topChannels.map((c) => `${c.channel} (${c.posts})`).join(", ") || "none"}.`);
   if (f.dateRange) L.push(`- **Dates:** ${f.dateRange.from} to ${f.dateRange.to}.`);
   L.push("- **Score** = distinct people × average intensity (1–3) × recency weight (0.5–1).");
