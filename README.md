@@ -61,6 +61,20 @@ The app uses app-only OAuth, respects Reddit's rate-limit headers and never scra
 
 Meta removed its Groups API in 2024, so there is no permitted way to collect group posts automatically. Use exports you are allowed to use, or paste posts in by hand. CSV and JSON columns are matched flexibly: `text`/`body`/`content`, `author`/`username`, `url`/`link`, `date`/`created_at`, `channel`/`group`.
 
+### Interview and survey notes
+
+Upload notes with the source set to **Interview** or **Survey**. Put one quote or observation per paragraph (or separate them with `---`) and start each with the participant, using codes rather than names:
+
+```
+P1: I send three reminders before I even get a reply.
+
+P1: I stopped taking clients who won't pay a deposit.
+
+P2: We track invoices in a spreadsheet and it's always out of date.
+```
+
+Quotes with the same label count as one person, so a talkative interviewee can't inflate a theme. `Participant 2 –`, `Interviewee 3:` and `R4)` also work. In a CSV, use a `participant` (or `author`) column for the person and a `quote`, `note` or `text` column for what they said. Unlabelled paragraphs each count as a separate person.
+
 ## Deploy to Netlify
 
 The repo is ready for Netlify: `netlify.toml` sets the build, and Netlify installs its Next.js adapter automatically.

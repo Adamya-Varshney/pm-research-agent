@@ -113,7 +113,7 @@ export default function CollectStep({ study, setStudy, run, busy, go }: StepProp
         <section className="card grid content-start gap-4 lg:col-span-2">
           <div>
             <h2 className="text-lg font-bold">Upload or paste</h2>
-            <p className="hint">For Facebook groups (no API exists) and older X posts, use exports you&apos;re allowed to use or paste posts by hand; this app never scrapes. Also for survey answers and interview transcripts.</p>
+            <p className="hint">For Facebook groups (no API exists) and older X posts, use exports you&apos;re allowed to use or paste posts by hand; this app never scrapes. Also for survey answers and interview notes: start each quote with the participant, like <code>P1:</code>, so one person&apos;s ten quotes count as one person.</p>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
