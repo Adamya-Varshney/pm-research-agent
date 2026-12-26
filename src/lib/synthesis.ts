@@ -51,12 +51,15 @@ ${s.kit ? `Open gaps the primary research plan targets:\n- ${s.kit.gaps.join("\n
 Write the interpretive part of a final research report for a product stakeholder.
 - Cite insight ids for every claim. Never cite numbers, users or quotes that are not above.
 - Calibrate: low-confidence insights cannot "support" a hypothesis on their own; say "insufficient_evidence" or "partially_supported" when that is the honest answer.
+- The headline and key takeaways may rest only on medium- or high-confidence insights. If every insight is low confidence, the headline must say the evidence is preliminary. Never call a need "clear" or "strong" on the strength of one or two people.
 - Be explicit about what the evidence cannot tell us yet.
 - Give one implication per insight (${s.insights.map((i) => i.id).join(", ")}).`,
     timeoutMs: 300_000,
   });
 
   const known = new Set(s.insights.map((i) => i.id));
+  // Enforced in code, not only asked of the model: with no medium/high insight, the headline is labelled preliminary.
+  const preliminary = !s.insights.some((i) => i.confidence !== "low");
   const keep = (list: string[]) => [...new Set(list.map((x) => x.trim()).filter((x) => known.has(x)))];
   // Align to the brief by position, and keep the brief's own wording.
   const align = <T extends { insightIds: string[] }>(items: T[], source: string[], key: keyof T) =>
@@ -75,7 +78,7 @@ Write the interpretive part of a final research report for a product stakeholder
   const implications = out.implications.filter((m) => known.has(m.insightId) && !seen.has(m.insightId) && seen.add(m.insightId));
 
   return {
-    headline: out.headline,
+    headline: preliminary && !/^preliminary/i.test(out.headline) ? `Preliminary: ${out.headline}` : out.headline,
     executiveSummary: out.executiveSummary,
     keyTakeaways: out.keyTakeaways.slice(0, 5).map((t) => ({ ...t, insightIds: keep(t.insightIds) })),
     questionAnswers,

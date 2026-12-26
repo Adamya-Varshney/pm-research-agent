@@ -35,7 +35,7 @@ export const BriefSchema = z.object({
   targetUsers: z.string().describe("Who experiences the problem, in one or two sentences"),
   researchQuestions: z.array(z.string()).min(3).describe("At most 8 items"),
   hypotheses: z.array(z.string()).min(2).describe("At most 6 items"),
-  searchQueries: z.array(z.string()).min(3).describe("Short queries, 2-5 words each, in the first-person words a user with the problem would post ('my app keeps crashing'), not topic labels ('app stability'). At most 10 items"),
+  searchQueries: z.array(z.string()).min(3).describe("Short queries, 2-5 words each, in the first-person words a user with the problem would post ('my app keeps crashing'), not topic labels ('app stability'). Every query must contain the problem's core noun, the thing itself ('crash', 'crashes'), not only a generic verb ('chasing', 'waiting'): generic phrases match unrelated posts. At most 10 items"),
   subreddits: z.array(z.string()).describe("Subreddit names without the r/ prefix. At most 8 items"),
 });
 export type BriefDraft = z.infer<typeof BriefSchema>;

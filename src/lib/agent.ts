@@ -42,7 +42,7 @@ export async function draftBrief(problemStatement: string, context: string): Pro
 Problem statement: ${problemStatement}
 Context: ${context || "(none given)"}
 
-Write research questions a PM must answer before investing, falsifiable hypotheses, short search queries phrased the way real users talk about the problem in the first person, the way "my app keeps crashing" differs from the topic label "app stability" (topic labels mostly find marketers and advice accounts), and subreddits where these users actually discuss it.`,
+Write research questions a PM must answer before investing, falsifiable hypotheses, short search queries phrased the way real users talk about the problem in the first person, the way "my app keeps crashing" differs from the topic label "app stability" (topic labels mostly find marketers and advice accounts). Every query must contain the problem's core noun (the thing itself, not a generic verb like chasing or waiting): in two live studies, phrases with it yielded about 10 times more real user posts than generic phrases, which matched unrelated essays and news, and subreddits where these users actually discuss it.`,
   });
   return {
     targetUsers: b.targetUsers,

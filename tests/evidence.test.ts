@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isEvidence, type Classification, type Post } from "@/lib/types";
-import { reportFacts, signalBySource } from "@/lib/reportData";
+import { reportFacts, signalBySource, yieldByChannel } from "@/lib/reportData";
 
 const post = (id: string, source: Post["source"]): Post => ({
   id, source, channel: `${source} search`, authorHash: id, createdAt: "2026-12-20T00:00:00Z", text: `text ${id}`, collectedAt: "2026-12-21T00:00:00Z",
@@ -36,5 +36,22 @@ describe("evidence rule", () => {
     expect(f.relevant).toBe(4);
     expect(f.promotional).toBe(8);
     expect(f.autoLimitations.some((l) => l.startsWith("80% of X posts were promotional"))).toBe(true);
+  });
+
+  it("flags a source whose search phrases matched mostly off-topic posts", () => {
+    const posts = Array.from({ length: 20 }, (_, i) => post(`x${i}`, "x"));
+    const classifications = posts.map((p, i) => cls(p.id, i < 14 ? "other" : "pain"));
+    const f = reportFacts({
+      id: "s", title: "t", createdAt: "", updatedAt: "", posts, classifications, insights: [], audits: [], log: [],
+      brief: { problemStatement: "", context: "", targetUsers: "", researchQuestions: [], hypotheses: [], searchQueries: [], subreddits: [], approved: true },
+    });
+    expect(f.autoLimitations.some((l) => l.startsWith("70% of X posts were off-topic"))).toBe(true);
+  });
+
+  it("ranks search phrases by how many of their posts became evidence", () => {
+    const mk = (id: string, channel: string): Post => ({ ...post(id, "x"), channel });
+    const posts = [mk("a1", "X search: my invoices are overdue"), mk("a2", "X search: my invoices are overdue"), mk("b1", "X search: I lose money waiting"), mk("b2", "X search: I lose money waiting"), mk("b3", "X search: I lose money waiting")];
+    const y = yieldByChannel({ posts, classifications: [cls("a1", "pain"), cls("a2", "promotional"), cls("b1", "other"), cls("b2", "other"), cls("b3", "pain")] });
+    expect(y.map((r) => [r.channel.slice(10), r.evidence, r.classified])).toEqual([["my invoices are overdue", 1, 2], ["I lose money waiting", 1, 3]]);
   });
 });
