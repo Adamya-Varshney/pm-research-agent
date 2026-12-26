@@ -5,7 +5,7 @@ import { handle } from "@/lib/http";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
-/** Multipart form: source, channel?, and either file (.csv/.json/.txt) or text (pasted posts). */
+/** Multipart form: source, channel?, and either file (.csv/.json/.jsonl/.txt) or text (pasted posts). */
 export const POST = handle(async (req: Request, ctx: RouteContext<"/api/studies/[id]/upload">) => {
   const { id } = await ctx.params;
   const form = await req.formData();
@@ -19,11 +19,11 @@ export const POST = handle(async (req: Request, ctx: RouteContext<"/api/studies/
     if (file.size > MAX_BYTES) throw new Error("File is larger than 5 MB");
     content = await file.text();
     const name = file.name.toLowerCase();
-    kind = name.endsWith(".csv") ? "csv" : name.endsWith(".json") ? "json" : "text";
+    kind = name.endsWith(".csv") ? "csv" : /\.(json|jsonl|ndjson)$/.test(name) ? "json" : "text";
   }
   if (!content.trim()) throw new Error("Nothing to import: choose a file or paste some text.");
   const posts = parseUpload(content, kind, source, channel);
-  if (!posts.length) throw new Error("No usable posts found. CSV/JSON needs a text, body or content column; posts under 15 characters are skipped.");
+  if (!posts.length) throw new Error("No usable posts found. CSV/JSON needs a column such as text, full_text, body, selftext, message or title; posts under 15 characters are skipped.");
   let added = 0, duplicates = 0;
   const s = await updateStudy(id, (s) => {
     const r = mergePosts(s.posts, posts);

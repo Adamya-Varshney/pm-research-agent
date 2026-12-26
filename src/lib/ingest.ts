@@ -3,24 +3,43 @@ import type { Post, Source } from "./types";
 import { dedupeKey, hashAuthor, scrubPII } from "./text";
 import { newId } from "./store";
 
+// Column names are normalised before matching (lowercase, letters and digits only), so "created_utc",
+// "Created UTC" and "createdUtc" all read as "createdutc". Nested objects are flattened one level
+// ({ author: { userName } } becomes "authorusername") so scraper exports keep distinct authors.
 const PICK = {
-  text: ["text", "body", "content", "comment", "message", "post", "selftext", "answer", "response"],
-  title: ["title", "subject", "headline"],
-  author: ["author", "user", "username", "handle", "name", "screen_name"],
-  url: ["url", "link", "permalink"],
-  date: ["date", "created", "created_at", "createdat", "timestamp", "time", "posted"],
-  channel: ["channel", "group", "subreddit", "community", "forum"],
-  score: ["score", "likes", "upvotes", "reactions", "favorites", "retweets"],
+  text: ["text", "fulltext", "body", "selftext", "content", "message", "comment", "commentbody", "post", "posttext", "description", "caption", "review", "answer", "response"],
+  title: ["title", "linktitle", "subject", "headline"],
+  author: ["author", "authorusername", "authorscreenname", "authorhandle", "authorname", "authorid", "username", "user", "userusername", "userscreenname", "username", "handle", "screenname", "fromname", "from", "fromid", "name"],
+  url: ["url", "permalink", "permalinkurl", "posturl", "tweeturl", "link"],
+  date: ["date", "createdutc", "createdat", "created", "createdtime", "timestamp", "publishedat", "postedat", "posted", "datetime", "time"],
+  channel: ["channel", "subreddit", "groupname", "group", "community", "forum"],
+  score: ["score", "ups", "upvotes", "likes", "likecount", "favoritecount", "favorites", "reactions", "reactioncount", "points", "retweets", "retweetcount"],
 };
 
-function pick(row: Record<string, unknown>, keys: string[]): string | undefined {
-  const lower = Object.fromEntries(Object.entries(row).map(([k, v]) => [k.toLowerCase().trim(), v]));
-  for (const k of keys) {
-    const v = lower[k];
-    if (v !== undefined && v !== null && String(v).trim() !== "") return String(v).trim();
+const norm = (k: string) => k.replace(/^\uFEFF/, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const REMOVED = /^\[(removed|deleted)\]$/i;
+
+function flatten(row: Record<string, unknown>): Record<string, string> {
+  const out: Record<string, string> = {};
+  const put = (k: string, v: unknown) => {
+    if (v === undefined || v === null || typeof v === "object") return;
+    const sv = String(v).trim();
+    if (sv && !(k in out)) out[k] = sv;
+  };
+  for (const [k, v] of Object.entries(row)) {
+    const nk = norm(k);
+    if (v && typeof v === "object" && !Array.isArray(v)) for (const [k2, v2] of Object.entries(v as Record<string, unknown>)) put(nk + norm(k2), v2);
+    else put(nk, v);
   }
-  return undefined;
+  return out;
 }
+
+const pick = (row: Record<string, string>, keys: string[]) => keys.map((k) => row[k]).find((v) => v !== undefined);
+
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const decode = (t: string) =>
+  t.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) =>
+    e[0] === "#" ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ENTITIES[e.toLowerCase()] ?? m);
 
 function toDate(v?: string): string | undefined {
   if (!v) return undefined;
@@ -29,39 +48,83 @@ function toDate(v?: string): string | undefined {
   return isNaN(d.getTime()) ? undefined : d.toISOString();
 }
 
+function toUrl(v: string | undefined, source: Source): string | undefined {
+  if (!v) return undefined;
+  // X links carry the author's handle (x.com/<handle>/status/<id>); keep only the post id, as the X collector does.
+  const tweet = v.match(/^https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/[^/]+\/status(?:es)?\/(\d+)/i);
+  if (tweet) return `https://x.com/i/web/status/${tweet[1]}`;
+  if (/^https?:\/\//i.test(v)) return v;
+  if (source === "reddit" && v.startsWith("/r/")) return `https://www.reddit.com${v}`;
+  return undefined;
+}
+
 export function rowsToPosts(rows: Record<string, unknown>[], source: Source, channel?: string): Post[] {
   const now = new Date().toISOString();
   const out: Post[] = [];
-  rows.forEach((row, i) => {
-    const text = pick(row, PICK.text);
+  rows.forEach((raw, i) => {
+    if (!raw || typeof raw !== "object") return;
+    const row = flatten(raw);
+    let body = pick(row, PICK.text);
+    if (body && REMOVED.test(body)) body = undefined;
+    let title = pick(row, PICK.title);
+    // A title-only post (common on Reddit) is still a user's own words: use the title as the text.
+    if (!body && title) [body, title] = [title, undefined];
+    const text = body ? decode(body) : undefined;
     if (!text || text.length < 15) return;
-    const title = pick(row, PICK.title);
     out.push({
       id: newId(),
       source,
       channel: pick(row, PICK.channel) ?? channel,
-      url: pick(row, PICK.url),
+      url: toUrl(pick(row, PICK.url), source),
       authorHash: hashAuthor(source, pick(row, PICK.author), `${i}:${text.slice(0, 80)}`),
       createdAt: toDate(pick(row, PICK.date)),
-      title: title ? scrubPII(title) : undefined,
+      title: title ? scrubPII(decode(title)) : undefined,
       text: scrubPII(text),
-      score: Number(pick(row, PICK.score)) || undefined,
+      score: Number((pick(row, PICK.score) ?? "").replace(/[,\s]/g, "")) || undefined,
       collectedAt: now,
     });
   });
   return out;
 }
 
+/** Find the rows in common JSON export shapes: an array, { posts|data|items|results|tweets: [...] }, or Reddit listings. */
+function jsonRows(data: unknown): Record<string, unknown>[] | null {
+  if (Array.isArray(data)) {
+    // Reddit's thread JSON is an array of listings: [post listing, comments listing].
+    if (data.length && data.every((d) => d && typeof d === "object" && (d as { kind?: string }).kind === "Listing")) return data.flatMap((d) => jsonRows(d) ?? []);
+    return data as Record<string, unknown>[];
+  }
+  if (!data || typeof data !== "object") return null;
+  const o = data as Record<string, unknown>;
+  if (o.kind === "Listing" && o.data && typeof o.data === "object") {
+    const children = (o.data as { children?: { data?: Record<string, unknown> }[] }).children ?? [];
+    return children.map((c) => c.data).filter((d): d is Record<string, unknown> => !!d);
+  }
+  for (const k of ["posts", "data", "items", "results", "tweets", "comments"]) if (Array.isArray(o[k])) return o[k] as Record<string, unknown>[];
+  return null;
+}
+
 /** Parse an uploaded CSV, JSON array, or pasted text (posts separated by blank lines or ---). */
 export function parseUpload(content: string, kind: "csv" | "json" | "text", source: Source, channel?: string): Post[] {
+  content = content.replace(/^\uFEFF/, "");
   if (kind === "csv") {
     const parsed = Papa.parse<Record<string, unknown>>(content, { header: true, skipEmptyLines: true });
     return rowsToPosts(parsed.data, source, channel);
   }
   if (kind === "json") {
-    const data = JSON.parse(content);
-    const rows = Array.isArray(data) ? data : Array.isArray(data?.posts) ? data.posts : null;
-    if (!rows) throw new Error("JSON must be an array of objects, or { posts: [...] }");
+    let data: unknown;
+    try {
+      data = JSON.parse(content);
+    } catch {
+      // JSON Lines (one object per line), the usual format of scraper exports.
+      try {
+        data = content.split(/\r?\n/).filter((l) => l.trim()).map((l) => JSON.parse(l));
+      } catch {
+        throw new Error("The file isn't valid JSON or JSON Lines.");
+      }
+    }
+    const rows = jsonRows(data);
+    if (!rows) throw new Error("JSON must be an array of objects, { posts: [...] }, or a Reddit listing.");
     return rowsToPosts(rows, source, channel);
   }
   const blocks = content
